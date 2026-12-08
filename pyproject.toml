@@ -1,0 +1,40 @@
+[project]
+name = "livetrans"
+version = "0.1.0"
+description = "Local, real-time movie translation: speech/subtitles -> subtitles/voice-over (vi, en, ja, zh)"
+readme = "README.md"
+requires-python = ">=3.11"
+dependencies = []
+
+[project.optional-dependencies]
+# Each pipeline stage is a plugin; install only what the hardware profile needs.
+# Translation runs in llama.cpp's `llama-server` binary (installed separately), so it needs no extra here.
+capture-win = ["pyaudiowpatch>=0.2.12", "mss>=9.0"]
+capture-mac = ["pyobjc-framework-ScreenCaptureKit>=10.3", "pyobjc-framework-Vision>=10.3"]
+vad = ["silero-vad>=5.1", "numpy>=1.26"]
+stt-cohere = ["transformers[torch,audio]>=5.27"]  # first release with Cohere Transcribe 2 (model card)
+stt-mlx = ["mlx-whisper>=0.4"]          # Mac baseline
+stt-cpu = ["faster-whisper>=1.1"]       # Windows baseline
+isolator = ["inworld-voice-isolation"]
+tts = ["vieneu"]
+ocr-onnx = ["rapidocr-onnxruntime>=1.3"]
+ui = ["PySide6>=6.7"]
+bench = ["huggingface_hub>=0.26", "soundfile>=0.12", "numpy>=1.26", "psutil>=6"]
+batch = ["huggingface_hub>=0.26", "soundfile>=0.12", "numpy>=1.26"]   # + ffmpeg on PATH
+
+[project.scripts]
+livetrans = "livetrans.cli:main"
+
+[dependency-groups]
+dev = ["pytest>=8", "pytest-asyncio>=0.24"]
+
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/livetrans"]
+
+[tool.pytest.ini_options]
+asyncio_mode = "auto"
+asyncio_default_fixture_loop_scope = "function"

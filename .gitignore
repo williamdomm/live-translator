@@ -1,0 +1,14 @@
+__pycache__/
+*.pyc
+.venv/
+.pytest_cache/
+dist/
+build/
+models/
+*.gguf
+*.onnx
+.DS_Store
+bench_results/
+bench/data/clips/
+bench/data/stt_clips.jsonl
+*.log

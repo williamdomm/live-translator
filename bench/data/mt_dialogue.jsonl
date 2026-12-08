@@ -1,0 +1,50 @@
+// Original sample dialogue written for this benchmark. One JSON object per line, in scene order.
+// The reference ("ref") is one acceptable natural translation, not the only correct one.
+{"scene": "en-couple", "src_lang": "en", "tgt_lang": "vi", "text": "Where were you last night? I called you ten times.", "ref": "Tối qua anh đi đâu vậy? Em gọi cho anh mười cuộc rồi đấy."}
+{"scene": "en-couple", "src_lang": "en", "tgt_lang": "vi", "text": "I told you, I was stuck at the office.", "ref": "Anh nói rồi mà, anh bị kẹt ở văn phòng."}
+{"scene": "en-couple", "src_lang": "en", "tgt_lang": "vi", "text": "Don't lie to me. Mark saw you at the bar.", "ref": "Đừng có nói dối em. Mark thấy anh ở quán bar."}
+{"scene": "en-couple", "src_lang": "en", "tgt_lang": "vi", "text": "Fine. I needed a drink. Happy now?", "ref": "Thôi được rồi. Anh cần uống một chút. Em vừa lòng chưa?"}
+{"scene": "en-couple", "src_lang": "en", "tgt_lang": "vi", "text": "You promised you'd quit.", "ref": "Anh đã hứa là sẽ bỏ rồi mà."}
+{"scene": "en-couple", "src_lang": "en", "tgt_lang": "vi", "text": "I know. I'm sorry.", "ref": "Anh biết. Anh xin lỗi."}
+{"scene": "en-heist", "src_lang": "en", "tgt_lang": "vi", "text": "Alright, listen up. We've got one shot at this.", "ref": "Được rồi, nghe đây. Chúng ta chỉ có một cơ hội thôi."}
+{"scene": "en-heist", "src_lang": "en", "tgt_lang": "vi", "text": "If anything goes sideways, we bail. No heroes.", "ref": "Có gì trục trặc là rút ngay. Không ai được làm anh hùng."}
+{"scene": "en-heist", "src_lang": "en", "tgt_lang": "vi", "text": "And the guard?", "ref": "Còn tay bảo vệ thì sao?"}
+{"scene": "en-heist", "src_lang": "en", "tgt_lang": "vi", "text": "Leave him to me. He owes me one.", "ref": "Cứ để hắn cho tôi. Hắn còn nợ tôi một lần."}
+{"scene": "en-heist", "src_lang": "en", "tgt_lang": "vi", "text": "You're out of your mind.", "ref": "Cậu điên thật rồi."}
+{"scene": "en-heist", "src_lang": "en", "tgt_lang": "vi", "text": "Maybe. But it's gonna work.", "ref": "Có thể. Nhưng vụ này sẽ thành công."}
+{"scene": "en-ocr-noise", "src_lang": "en", "tgt_lang": "vi", "text": "I t0ld you, I was stuck at the offce.", "ref": "Tôi nói rồi mà, tôi bị kẹt ở văn phòng."}
+{"scene": "en-ocr-noise", "src_lang": "en", "tgt_lang": "vi", "text": "We've got 0ne shot at th1s.", "ref": "Chúng ta chỉ có một cơ hội thôi."}
+{"scene": "en-ocr-noise", "src_lang": "en", "tgt_lang": "vi", "text": "lf anything goes sideways, we bai l.", "ref": "Có gì trục trặc là rút ngay."}
+{"scene": "ja-grandpa", "src_lang": "ja", "tgt_lang": "vi", "text": "おじいちゃん、まだ起きてるの？", "ref": "Ông ơi, ông vẫn còn thức ạ?"}
+{"scene": "ja-grandpa", "src_lang": "ja", "tgt_lang": "vi", "text": "ああ、なんだか眠れなくてな。", "ref": "Ừ, chẳng hiểu sao ông không ngủ được."}
+{"scene": "ja-grandpa", "src_lang": "ja", "tgt_lang": "vi", "text": "お茶でも入れようか？", "ref": "Cháu pha trà cho ông nhé?"}
+{"scene": "ja-grandpa", "src_lang": "ja", "tgt_lang": "vi", "text": "いや、いい。ここに座りなさい。", "ref": "Thôi, không cần đâu. Ngồi xuống đây với ông."}
+{"scene": "ja-grandpa", "src_lang": "ja", "tgt_lang": "vi", "text": "話しておきたいことがあるんだ。", "ref": "Ông có chuyện muốn nói với cháu."}
+{"scene": "ja-school", "src_lang": "ja", "tgt_lang": "vi", "text": "ねえ、昨日の宿題やった？", "ref": "Này, bài tập hôm qua cậu làm chưa?"}
+{"scene": "ja-school", "src_lang": "ja", "tgt_lang": "vi", "text": "やってない。完全に忘れてた。", "ref": "Chưa. Tớ quên béng mất."}
+{"scene": "ja-school", "src_lang": "ja", "tgt_lang": "vi", "text": "マジで？先生に怒られるよ。", "ref": "Thật hả? Bị thầy mắng cho bây giờ."}
+{"scene": "ja-school", "src_lang": "ja", "tgt_lang": "vi", "text": "見せてくれない？お願い！", "ref": "Cho tớ xem bài cậu với? Xin cậu đấy!"}
+{"scene": "ja-school", "src_lang": "ja", "tgt_lang": "vi", "text": "しょうがないなあ。今回だけだよ。", "ref": "Hết cách với cậu. Lần này thôi đấy nhé."}
+{"scene": "zh-palace", "src_lang": "zh", "tgt_lang": "vi", "text": "陛下，边关急报！", "ref": "Bệ hạ, biên ải có tin khẩn!"}
+{"scene": "zh-palace", "src_lang": "zh", "tgt_lang": "vi", "text": "慌什么？慢慢说。", "ref": "Hoảng gì chứ? Cứ từ từ mà nói."}
+{"scene": "zh-palace", "src_lang": "zh", "tgt_lang": "vi", "text": "北狄十万大军已过雁门关。", "ref": "Mười vạn đại quân Bắc Địch đã vượt qua Nhạn Môn Quan."}
+{"scene": "zh-palace", "src_lang": "zh", "tgt_lang": "vi", "text": "传朕旨意，命镇北将军即刻出兵。", "ref": "Truyền ý chỉ của trẫm, lệnh cho Trấn Bắc tướng quân lập tức xuất binh."}
+{"scene": "zh-palace", "src_lang": "zh", "tgt_lang": "vi", "text": "臣遵旨。", "ref": "Thần tuân chỉ."}
+{"scene": "zh-office", "src_lang": "zh", "tgt_lang": "vi", "text": "你怎么又迟到了？", "ref": "Sao cậu lại đến muộn nữa thế?"}
+{"scene": "zh-office", "src_lang": "zh", "tgt_lang": "vi", "text": "别提了，地铁又出故障了。", "ref": "Đừng nhắc nữa, tàu điện ngầm lại hỏng rồi."}
+{"scene": "zh-office", "src_lang": "zh", "tgt_lang": "vi", "text": "老板刚才找你呢，脸色不太好。", "ref": "Sếp vừa tìm cậu đấy, mặt mũi không vui lắm đâu."}
+{"scene": "zh-office", "src_lang": "zh", "tgt_lang": "vi", "text": "完了完了，这个月奖金又没了。", "ref": "Toi rồi, tháng này lại mất thưởng rồi."}
+{"scene": "vi-home", "src_lang": "vi", "tgt_lang": "en", "text": "Mẹ ơi, con về rồi!", "ref": "Mom, I'm home!"}
+{"scene": "vi-home", "src_lang": "vi", "tgt_lang": "en", "text": "Sao về muộn thế con? Ăn cơm chưa?", "ref": "Why are you so late? Have you eaten?"}
+{"scene": "vi-home", "src_lang": "vi", "tgt_lang": "en", "text": "Con ăn với bạn rồi ạ.", "ref": "I already ate with my friends."}
+{"scene": "vi-home", "src_lang": "vi", "tgt_lang": "en", "text": "Lần sau về muộn thì nhắn mẹ một tiếng nhé.", "ref": "Next time you're going to be late, text me."}
+{"scene": "en-split", "src_lang": "en", "tgt_lang": "vi", "text": "If you walk out that door,", "ref": "Nếu anh bước ra khỏi cánh cửa đó,"}
+{"scene": "en-split", "src_lang": "en", "tgt_lang": "vi", "text": "don't bother coming back.", "ref": "thì đừng có quay về nữa."}
+{"scene": "en-split", "src_lang": "en", "tgt_lang": "vi", "text": "I only came back because", "ref": "Anh quay về chỉ vì"}
+{"scene": "en-split", "src_lang": "en", "tgt_lang": "vi", "text": "I forgot my keys.", "ref": "anh quên chìa khóa thôi."}
+{"scene": "en-split", "src_lang": "en", "tgt_lang": "vi", "text": "You always say that...", "ref": "Lúc nào anh cũng nói thế"}
+{"scene": "en-split", "src_lang": "en", "tgt_lang": "vi", "text": "...and you never mean it.", "ref": "nhưng chẳng bao giờ thật lòng cả."}
+{"scene": "ja-split", "src_lang": "ja", "tgt_lang": "vi", "text": "あなたがそう言うなら、", "ref": "Nếu cậu đã nói vậy"}
+{"scene": "ja-split", "src_lang": "ja", "tgt_lang": "vi", "text": "信じるよ。", "ref": "thì tớ tin."}
+{"scene": "zh-split", "src_lang": "zh", "tgt_lang": "vi", "text": "如果你今天不来，", "ref": "Nếu hôm nay anh không đến"}
+{"scene": "zh-split", "src_lang": "zh", "tgt_lang": "vi", "text": "我们就分手。", "ref": "thì mình chia tay."}

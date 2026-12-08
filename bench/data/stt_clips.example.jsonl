@@ -1,0 +1,4 @@
+// Copy to stt_clips.jsonl and list your own clips (paths are relative to this folder).
+// lang: vi | en | ja | zh   ref: what is actually said (copy from the film's own subtitles, then fix by ear).
+{"audio": "clips/en_001.wav", "lang": "en", "ref": "Where were you last night?"}
+{"audio": "clips/ja_001.wav", "lang": "ja", "ref": "おじいちゃん、まだ起きてるの？"}
