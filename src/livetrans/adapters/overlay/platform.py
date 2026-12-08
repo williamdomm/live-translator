@@ -15,16 +15,18 @@ log = logging.getLogger(__name__)
 WDA_EXCLUDEFROMCAPTURE = 0x11
 
 
-def prepare_overlay_window(win_id: int) -> None:
+def prepare_overlay_window(win_id: int, qt_platform: str) -> None:
+    """`qt_platform` is QGuiApplication.platformName(): the native handle is only an HWND / NSView on the
+    native platforms ('windows', 'cocoa'), never on 'offscreen' or 'minimal'."""
     try:
-        if sys.platform == "win32":
+        if sys.platform == "win32" and qt_platform == "windows":
             import ctypes
 
             if not ctypes.windll.user32.SetWindowDisplayAffinity(win_id, WDA_EXCLUDEFROMCAPTURE):
                 log.warning(
                     "SetWindowDisplayAffinity failed; OCR may read the overlay (Windows 10 2004+ needed)"
                 )
-        elif sys.platform == "darwin":
+        elif sys.platform == "darwin" and qt_platform == "cocoa":
             import AppKit
             import objc
 

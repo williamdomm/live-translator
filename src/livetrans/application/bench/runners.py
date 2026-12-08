@@ -111,8 +111,12 @@ def run_mt(name: str, data: Path, out: Path, allow_download: bool, use_context: 
     out.mkdir(parents=True, exist_ok=True)
     with LlamaServer(path, log_path=out / f"{stem}.server.log") as srv:
         tr = LlamaTranslator(srv.base_url, c.prompt)
-        asyncio.run(mt_rows(tr, lines[:2], use_context))  # warm-up: compile kernels, fill caches
-        rows = asyncio.run(mt_rows(tr, lines, use_context))
+
+        async def warm_then_measure() -> list[dict]:
+            await mt_rows(tr, lines[:2], use_context)  # warm-up: compile kernels, fill caches
+            return await mt_rows(tr, lines, use_context)
+
+        rows = asyncio.run(warm_then_measure())  # one loop: the client's connections belong to it
         meta = {
             "stage": "mt",
             "candidate": name,

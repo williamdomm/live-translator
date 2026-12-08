@@ -64,7 +64,7 @@ class SubtitleOverlay(QWidget):
 
     def showEvent(self, event: QShowEvent) -> None:  # noqa: N802 - Qt naming
         super().showEvent(event)
-        prepare_overlay_window(int(self.winId()))
+        prepare_overlay_window(int(self.winId()), QGuiApplication.platformName())
 
     def _clear(self) -> None:
         self._label.setText("")

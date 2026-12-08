@@ -51,6 +51,8 @@ def _setup(verbose: Annotated[bool, typer.Option("--verbose", "-v", help="Debug 
         format="%(message)s",
         handlers=[RichHandler(console=console, show_path=False, rich_tracebacks=True)],
     )
+    for noisy in ("httpx", "httpcore", "openai", "huggingface_hub"):  # one line per HTTP call otherwise
+        logging.getLogger(noisy).setLevel(logging.WARNING)
 
 
 # ------------------------------------------------------------------------------- live
@@ -154,18 +156,23 @@ def batch(
     console.print(f"\nTổng ước tính thô: ~{total / 60:.0f} phút cho {len(plans)} video.")
     if dry_run or not plans:
         return
-    failed = []
-    with Engines(prof, download, get_settings().models_dir.parent / "logs") as engines:
+    failed: list[str] = []
+
+    async def run_all(engines: Engines) -> None:
+        # one event loop for every video: the model clients keep connections bound to it
         for n, plan in enumerate(plans, 1):
             console.rule(f"[{n}/{len(plans)}] {plan.video.name}")
             try:
-                produced = asyncio.run(run_video(plan, opts, engines, log=console.print))
+                produced = await run_video(plan, opts, engines, log=console.print)
             except LivetransError as exc:
                 failed.append(plan.video.name)
                 console.print(f"  [red]LỖI:[/] {exc}")
                 continue
             for kind, path in produced.items():
                 console.print(f"  {kind}: {path}")
+
+    with Engines(prof, download, get_settings().models_dir.parent / "logs") as engines:
+        asyncio.run(run_all(engines))
     if failed:
         console.print("[red]Không xong:[/] " + ", ".join(failed))
         raise typer.Exit(1)

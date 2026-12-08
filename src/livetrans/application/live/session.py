@@ -21,7 +21,7 @@ from livetrans.config.catalog import CANDIDATES, resolve
 from livetrans.config.profiles import Profile
 from livetrans.domain.context import ContextManager, MemoryWorker, SentenceMerger
 from livetrans.domain.types import Lang
-from livetrans.errors import UnsupportedError
+from livetrans.errors import ModelNotAvailableError, UnsupportedError
 
 log = logging.getLogger(__name__)
 
@@ -96,7 +96,11 @@ def _memory(opts: LiveOptions, profile: Profile, stack: ExitStack) -> MemoryWork
         return None
     from livetrans.adapters.llm.memory import LlamaMemory
 
-    llm = LlamaMemory(_server(profile.memory_llm, opts, stack).base_url)
+    try:
+        llm = LlamaMemory(_server(profile.memory_llm, opts, stack).base_url)
+    except ModelNotAvailableError as exc:  # optional helper: translate without it
+        log.warning("glossary/summary model unavailable, continuing without it: %s", exc)
+        return None
     return MemoryWorker(llm, llm)
 
 

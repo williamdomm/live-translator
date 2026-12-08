@@ -81,17 +81,19 @@ def hymt_messages(
         )
         return [{"role": "user", "content": glossary + body}]
 
+    # Order = most stable first, so llama-server reuses the cached prefix and only evaluates the
+    # new context line + the source + one short instruction per subtitle line.
     parts = []
+    if prefs:
+        parts.append("[Translation Tasks]\n" + "\n".join(f"{i}. {p}" for i, p in enumerate(prefs, 1)))
     if background:
         parts.append(f"[Background Information]\n{background}")
     parts.append(f"[Source Text]\n{text}")
     consider = ", taking the background information into consideration" if background else ""
-    final = (
+    parts.append(
         f"Translate the [Source Text] into {lang}{consider}. "
         "Only output the translated result without any additional explanation."
     )
-    tasks = [*prefs, final]
-    parts.append("[Translation Tasks]\n" + "\n".join(f"{i}. {t}" for i, t in enumerate(tasks, 1)))
     return [{"role": "user", "content": glossary + "\n\n".join(parts)}]
 
 

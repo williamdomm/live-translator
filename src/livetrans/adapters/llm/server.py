@@ -69,6 +69,12 @@ class LlamaServer:
             "-c",
             str(ctx),
             "--jinja",
+            # one slot: lines are translated one after another, so every request lands on the same
+            # KV cache and only the new tail of the prompt is evaluated (4 auto slots defeated this)
+            "-np",
+            "1",
+            "--cache-reuse",
+            "256",
         ]
         self._log_path = log_path
         self._timeout = startup_timeout_s

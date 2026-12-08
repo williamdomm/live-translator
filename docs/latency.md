@@ -1,4 +1,24 @@
-# Ngân sách độ trễ (ước tính — sẽ đo lại bằng `LatencyTracker` khi có plugin thật)
+# Độ trễ
+
+## Đo thật trên Mac M1 16GB (08/12/2026)
+
+llama.cpp build 12977 (Metal), Hy-MT3-7B Q4_K_M, 48 câu thoại mẫu (`bench/data/mt_dialogue.jsonl`):
+
+| Cấu hình | Chữ đầu tiên p50 / p90 | Đủ câu p50 / p90 |
+|---|---|---|
+| llama-server mặc định (4 slot), hướng dẫn ở cuối prompt | 1,59 / 1,63 s | 3,36 / 4,61 s |
+| 1 slot + `--cache-reuse`, hướng dẫn cố định đưa lên đầu prompt | **0,83 / 1,09 s** | **2,76 / 4,35 s** |
+
+- Sinh chữ ~10 token/s (gần giới hạn băng thông bộ nhớ M1 cho 4,4 GB trọng số); xử lý prompt ~110 token/s.
+  Mỗi câu chỉ còn ~80 token prompt phải tính lại nhờ dùng lại KV cache.
+- Whisper large-v3-turbo (MLX): video 20 s tiếng Anh nhận dạng gần như đúng từng chữ.
+- VieNeu-TTS v3 Turbo int8 (CPU): RTF 0,2–0,3, âm thanh đầu tiên sau 0,1–0,35 s; nạp model lần đầu ~90 s.
+- Batch end-to-end (phụ đề → dịch → thuyết minh → mkv): ~3,2 s/câu với 7B.
+
+Hệ quả: với 7B trên M1 thường, một dòng dịch xong sau ~2,8 s — ổn cho batch và TTT, chậm cho STT live.
+Hy-MT3-1.8B (sinh nhanh hơn ~4 lần) là ứng viên cho live nếu chấp nhận chất lượng thấp hơn; cần đo.
+
+# Ngân sách độ trễ (ước tính ban đầu)
 
 Số liệu dưới đây là ước tính kỹ thuật dựa trên tốc độ điển hình của từng model trên phần cứng mục tiêu,
 chưa phải số đo trên máy của dự án.

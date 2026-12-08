@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import logging
 from contextlib import ExitStack
 from pathlib import Path
 from types import TracebackType
@@ -10,7 +11,9 @@ from typing import Any, Self
 from livetrans.config.catalog import CANDIDATES, resolve
 from livetrans.config.profiles import Profile
 from livetrans.domain.types import Lang
-from livetrans.errors import UnsupportedError
+from livetrans.errors import ModelNotAvailableError, UnsupportedError
+
+log = logging.getLogger(__name__)
 
 
 def check_speech_supported(target: Lang) -> None:
@@ -67,7 +70,10 @@ class Engines:
             if self.profile.memory_llm:
                 from livetrans.adapters.llm.memory import LlamaMemory
 
-                self._memory = LlamaMemory(self._server(self.profile.memory_llm).base_url)
+                try:
+                    self._memory = LlamaMemory(self._server(self.profile.memory_llm).base_url)
+                except ModelNotAvailableError as exc:  # optional helper: translate without it
+                    log.warning("glossary/summary model unavailable, continuing without it: %s", exc)
         return self._memory
 
     def transcriber(self) -> Any:

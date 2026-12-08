@@ -188,3 +188,16 @@ async def test_run_video_text_from_sidecar_and_resume(tmp_path):
     eng2 = FakeEngines()
     await run_video(plan, opts, eng2, log=lambda m: None)
     assert eng2.mt.calls == 0  # everything came from the work folder
+
+
+def test_engines_continue_without_missing_memory_model(tmp_path, monkeypatch):
+    from livetrans.application.batch.engines import Engines
+    from livetrans.config.settings import get_settings
+
+    monkeypatch.setenv("LIVETRANS_MODELS_DIR", str(tmp_path))
+    get_settings.cache_clear()
+    try:
+        with Engines(PROFILES["mac-m1"], allow_download=False, log_dir=tmp_path) as eng:
+            assert eng.memory() is None  # Qwen3-4B GGUF absent and downloads not allowed
+    finally:
+        get_settings.cache_clear()

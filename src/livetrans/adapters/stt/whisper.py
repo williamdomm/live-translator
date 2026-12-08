@@ -11,6 +11,22 @@ from typing import Any
 from livetrans.domain.ports import FloatArray, TimedText
 
 NO_SPEECH_MAX = 0.6  # drop segments Whisper itself thinks are not speech (music, effects)
+SAMPLE_RATE = 16_000
+
+
+def load_audio_16k(path: str) -> FloatArray:
+    """Decode a file to 16 kHz mono float32 ourselves: mlx-whisper would shell out to a system `ffmpeg`,
+    which the app does not require (batch mode extracts 16 kHz WAV with the bundled ffmpeg)."""
+    import numpy as np
+    import soundfile as sf
+
+    audio, sr = sf.read(path, dtype="float32", always_2d=True)
+    mono = audio.mean(axis=1)
+    if sr != SAMPLE_RATE:
+        import soxr
+
+        mono = soxr.resample(mono, sr, SAMPLE_RATE)
+    return np.ascontiguousarray(mono, dtype=np.float32)
 
 
 class MlxWhisper:
@@ -22,7 +38,7 @@ class MlxWhisper:
 
     def _run(self, audio: str | FloatArray, language: str | None) -> dict[str, Any]:
         result: dict[str, Any] = self._mlx.transcribe(
-            audio,
+            load_audio_16k(audio) if isinstance(audio, str) else audio,
             path_or_hf_repo=self.repo,
             language=language,
             condition_on_previous_text=False,  # limits runaway repetition on film audio
