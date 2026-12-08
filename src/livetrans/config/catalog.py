@@ -1,0 +1,161 @@
+"""Catalog of candidate models per pipeline stage, and where their weights come from.
+
+Weights are never downloaded implicitly: `resolve()` only fetches when the caller passes
+allow_download=True (the CLI's --download flag).
+"""
+
+from __future__ import annotations
+
+import os
+from typing import Literal
+
+from pydantic import BaseModel, ConfigDict
+
+from livetrans.config.settings import get_settings
+from livetrans.errors import ModelNotAvailableError
+
+Stage = Literal["mt", "stt", "tts", "isolator"]
+Backend = Literal["llama-server", "cohere", "crispasr", "mlx-whisper", "faster-whisper", "vieneu", "inworld"]
+Prompt = Literal["", "hymt", "hymt-lite", "chat"]
+
+
+class Candidate(BaseModel):
+    model_config = ConfigDict(frozen=True)
+
+    name: str
+    stage: Stage
+    backend: Backend
+    repo: str
+    file: str | None = None  # single file to fetch (GGUF); None = library downloads the repo itself
+    size_mb: int = 0
+    license: str = ""
+    platforms: tuple[str, ...] = ("darwin", "win32", "linux")
+    prompt: Prompt = ""  # MT only
+    note: str = ""
+
+
+_ALL = [
+    # ---- translation -------------------------------------------------------------------
+    Candidate(
+        name="hymt3-1.8b-q4",
+        stage="mt",
+        backend="llama-server",
+        repo="tencent/Hy-MT3-1.8B-GGUF",
+        file="Hy-MT3-1.8B-Q4_K_M.gguf",
+        size_mb=1350,
+        license="Apache-2.0",
+        prompt="hymt-lite",
+        note="940MX (fits 2 GB VRAM) / M1 8 GB; weak on multi-constraint prompts",
+    ),
+    Candidate(
+        name="hymt3-7b-q4",
+        stage="mt",
+        backend="llama-server",
+        repo="tencent/Hy-MT3-7B-GGUF",
+        file="Hy-MT3-7B-Q4_K_M.gguf",
+        size_mb=5146,
+        license="Apache-2.0",
+        prompt="hymt",
+        note="M1 16 GB",
+    ),
+    Candidate(
+        name="qwen3-4b-q4",
+        stage="mt",
+        backend="llama-server",
+        repo="Qwen/Qwen3-4B-GGUF",
+        file="Qwen3-4B-Q4_K_M.gguf",
+        size_mb=2497,
+        license="Apache-2.0",
+        prompt="chat",
+        note="MT baseline; memory LLM (glossary, scene summary) on the Mac",
+    ),
+    # ---- speech recognition ------------------------------------------------------------
+    Candidate(
+        name="whisper-turbo-mlx",
+        stage="stt",
+        backend="mlx-whisper",
+        repo="mlx-community/whisper-large-v3-turbo",
+        size_mb=1614,
+        license="MIT",
+        platforms=("darwin",),
+        note="Mac live + batch",
+    ),
+    Candidate(
+        name="whisper-turbo-ct2",
+        stage="stt",
+        backend="faster-whisper",
+        repo="deepdml/faster-whisper-large-v3-turbo-ct2",
+        size_mb=1620,
+        license="MIT",
+        note="Windows batch (CPU int8)",
+    ),
+    Candidate(
+        name="whisper-small-ct2",
+        stage="stt",
+        backend="faster-whisper",
+        repo="Systran/faster-whisper-small",
+        size_mb=486,
+        license="MIT",
+        note="Windows live (CPU); baseline",
+    ),
+    Candidate(
+        name="cohere-nano",
+        stage="stt",
+        backend="cohere",
+        repo="CohereLabs/cohere-transcribe-2.0-nano",
+        size_mb=915,
+        license="Apache-2.0",
+        note="transformers; benchmark only",
+    ),
+    Candidate(
+        name="cohere-nano-gguf",
+        stage="stt",
+        backend="crispasr",
+        repo="cstr/cohere-transcribe-2.0-nano-GGUF",
+        file="cohere-transcribe-2-nano-q4_k.gguf",
+        size_mb=284,
+        license="Apache-2.0",
+        note="runtime (CrispASR) not wired yet",
+    ),
+    # ---- voice-over --------------------------------------------------------------------
+    Candidate(
+        name="vieneu-v3-turbo",
+        stage="tts",
+        backend="vieneu",
+        repo="pnnbao-ump/VieNeu-TTS-v3-Turbo",
+        size_mb=600,
+        license="Apache-2.0",
+        note="Vietnamese; ONNX on CPU",
+    ),
+    # ---- voice isolation (experimental, not in any profile) ----------------------------
+    Candidate(
+        name="inworld-isolator",
+        stage="isolator",
+        backend="inworld",
+        repo="inworld/voice-isolator",
+        size_mb=489,
+        license="Apache-2.0",
+        note="~6x slower than real time on CPU, keeps reverb",
+    ),
+]
+CANDIDATES: dict[str, Candidate] = {c.name: c for c in _ALL}
+
+
+def resolve(c: Candidate, allow_download: bool) -> str:
+    """Return a local path (single-file models) or a repo id (library-managed models)."""
+    if c.file is None:
+        if not allow_download:
+            os.environ["HF_HUB_OFFLINE"] = "1"  # make HF-based libraries fail instead of fetching
+        return c.repo
+    models_dir = get_settings().models_dir
+    local = models_dir / c.file
+    if local.exists():
+        return str(local)
+    if not allow_download:
+        raise ModelNotAvailableError(
+            f"Missing {c.file} ({c.size_mb} MB) from huggingface.co/{c.repo}. Re-run with --download."
+        )
+    from huggingface_hub import hf_hub_download
+
+    models_dir.mkdir(parents=True, exist_ok=True)
+    return hf_hub_download(c.repo, c.file, local_dir=models_dir)

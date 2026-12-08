@@ -1,0 +1,321 @@
+"""`livetrans` command line (Typer). Thin layer: parse options, call the application layer, print."""
+
+from __future__ import annotations
+
+import asyncio
+import json
+import logging
+import sys
+from pathlib import Path
+from typing import Annotated
+
+import typer
+from rich.console import Console
+from rich.logging import RichHandler
+from rich.table import Table
+
+from livetrans.config.catalog import CANDIDATES
+from livetrans.config.profiles import PROFILES, get_profile
+from livetrans.config.settings import get_settings
+from livetrans.domain.types import Lang
+from livetrans.errors import LivetransError
+
+app = typer.Typer(
+    no_args_is_help=True,
+    add_completion=False,
+    help="Local movie translation (vi · en · ja · zh): live overlay / voice-over and whole videos.",
+)
+bench_app = typer.Typer(no_args_is_help=True, help="Benchmark candidate models on this machine.")
+app.add_typer(bench_app, name="bench")
+console = Console()
+
+ROOT = Path(__file__).resolve().parents[3]
+BENCH_DATA = ROOT / "bench" / "data"
+LANGS = [lang.value for lang in Lang]
+
+
+def _outputs(value: str) -> frozenset[str]:
+    out = frozenset(v.strip() for v in value.split(",") if v.strip())
+    if not out or not out <= {"text", "speech"}:
+        raise typer.BadParameter("use text, speech or text,speech")
+    return out
+
+
+@app.callback()
+def _setup(verbose: Annotated[bool, typer.Option("--verbose", "-v", help="Debug logging.")] = False) -> None:
+    for stream in (sys.stdout, sys.stderr):  # Windows consoles default to a legacy code page
+        if hasattr(stream, "reconfigure"):
+            stream.reconfigure(encoding="utf-8", errors="replace")
+    logging.basicConfig(
+        level="DEBUG" if verbose else get_settings().log_level,
+        format="%(message)s",
+        handlers=[RichHandler(console=console, show_path=False, rich_tracebacks=True)],
+    )
+
+
+# ------------------------------------------------------------------------------- live
+@app.command()
+def live(
+    source: Annotated[
+        str, typer.Option(help="audio (system sound, works with headphones) or screen (OCR).")
+    ] = "audio",
+    to: Annotated[str, typer.Option(help="text, speech or text,speech")] = "text",
+    target: Annotated[str, typer.Option(help="Target language.")] = "vi",
+    source_lang: Annotated[str | None, typer.Option("--source-lang", help="Default: detect.")] = None,
+    show_source: Annotated[bool, typer.Option(help="Show the original line under the translation.")] = False,
+    profile: Annotated[str | None, typer.Option(help="Hardware profile (default by OS).")] = None,
+    download: Annotated[bool, typer.Option(help="Allow fetching missing model weights.")] = False,
+) -> None:
+    """Translate what is playing right now into an overlay and/or a voice-over."""
+    from livetrans.application.live.session import LiveOptions, run_live
+
+    if source not in ("audio", "screen"):
+        raise typer.BadParameter("source must be audio or screen")
+    opts = LiveOptions(
+        source=source,  # type: ignore[arg-type]
+        outputs=_outputs(to),
+        target=Lang(target),
+        source_lang=Lang(source_lang) if source_lang else None,
+        show_source=show_source,
+        allow_download=download,
+        log_dir=get_settings().models_dir.parent / "logs",
+    )
+    run_live(opts, get_profile(profile))
+
+
+# ------------------------------------------------------------------------------ batch
+@app.command()
+def batch(
+    inputs: Annotated[list[Path], typer.Argument(help="Video files and/or folders.")],
+    to: Annotated[str, typer.Option(help="text, speech or text,speech")] = "text",
+    target: Annotated[str, typer.Option(help="Target language.")] = "vi",
+    source: Annotated[str | None, typer.Option(help="Source language (default: detect).")] = None,
+    select: Annotated[str | None, typer.Option(help="Which videos from the list, e.g. 1,3-5.")] = None,
+    pick: Annotated[bool, typer.Option(help="Choose videos interactively.")] = False,
+    out: Annotated[Path | None, typer.Option(help="Output folder (default: next to each video).")] = None,
+    profile: Annotated[str | None, typer.Option(help="Hardware profile (default by OS).")] = None,
+    glossary: Annotated[Path | None, typer.Option(help='JSON {"source term": "translation"}.')] = None,
+    bilingual: Annotated[bool, typer.Option(help="Original line under the translation.")] = False,
+    scene_detect: Annotated[
+        bool, typer.Option(help="Reset context at real scene cuts (needs 'scenes' extra).")
+    ] = False,
+    mux: Annotated[bool, typer.Option(help="Also write <video>.<lang>.mkv with the new tracks.")] = True,
+    recursive: Annotated[bool, typer.Option(help="Look into sub-folders.")] = True,
+    force: Annotated[bool, typer.Option(help="Redo everything, ignore cached steps.")] = False,
+    dry_run: Annotated[bool, typer.Option(help="Only show the plan and a time estimate.")] = False,
+    download: Annotated[bool, typer.Option(help="Allow fetching missing model weights.")] = False,
+) -> None:
+    """Translate whole videos: subtitles (.srt) and/or a voice-over track, muxed into .mkv."""
+    from livetrans.application.batch.discover import find_videos, parse_selection
+    from livetrans.application.batch.engines import Engines, check_speech_supported
+    from livetrans.application.batch.job import BatchOptions, plan_video, run_video
+
+    outputs = _outputs(to)
+    tgt = Lang(target)
+    if "speech" in outputs:
+        check_speech_supported(tgt)
+    prof = get_profile(profile)
+    videos = find_videos(inputs, recursive=recursive)
+    if not videos:
+        raise LivetransError("No video files found.")
+    table = Table("#", "video", box=None)
+    for i, v in enumerate(videos, 1):
+        table.add_row(str(i), str(v))
+    console.print(table)
+    spec = typer.prompt("Chọn video (vd 1,3-5 hoặc all)", default="all") if pick else select
+    try:
+        idx = parse_selection(spec or "all", len(videos))
+    except ValueError as exc:
+        raise typer.BadParameter(str(exc)) from exc
+    opts = BatchOptions(
+        to=outputs,
+        target=tgt,
+        source=Lang(source) if source else None,
+        out_dir=out,
+        glossary=json.loads(glossary.read_text(encoding="utf-8")) if glossary else {},
+        force=force,
+        bilingual=bilingual,
+        mux=mux,
+        scene_detect=scene_detect,
+    )
+    console.print(
+        f"\nProfile [bold]{prof.name}[/] · dịch sang {tgt.value} · đầu ra: {', '.join(sorted(outputs))}\n"
+    )
+    plans, total = [], 0.0
+    for i in idx:
+        try:
+            plan = plan_video(videos[i], opts, prof)
+        except LivetransError as exc:
+            console.print(f"  [yellow]bỏ qua[/] {videos[i].name}: {exc}")
+            continue
+        plans.append(plan)
+        total += plan.est_s
+        console.print(plan.describe())
+    console.print(f"\nTổng ước tính thô: ~{total / 60:.0f} phút cho {len(plans)} video.")
+    if dry_run or not plans:
+        return
+    failed = []
+    with Engines(prof, download, get_settings().models_dir.parent / "logs") as engines:
+        for n, plan in enumerate(plans, 1):
+            console.rule(f"[{n}/{len(plans)}] {plan.video.name}")
+            try:
+                produced = asyncio.run(run_video(plan, opts, engines, log=console.print))
+            except LivetransError as exc:
+                failed.append(plan.video.name)
+                console.print(f"  [red]LỖI:[/] {exc}")
+                continue
+            for kind, path in produced.items():
+                console.print(f"  {kind}: {path}")
+    if failed:
+        console.print("[red]Không xong:[/] " + ", ".join(failed))
+        raise typer.Exit(1)
+
+
+# ------------------------------------------------------------------------- inspection
+@app.command()
+def models() -> None:
+    """List candidate models, sizes and licenses."""
+    table = Table("name", "stage", "MB", "license", "repo", "note")
+    for c in CANDIDATES.values():
+        table.add_row(c.name, c.stage, str(c.size_mb), c.license, c.repo, c.note)
+    console.print(table)
+
+
+@app.command()
+def profiles() -> None:
+    """Show the model chosen for each stage on each hardware profile."""
+    for p in PROFILES.values():
+        console.print_json(p.model_dump_json())
+
+
+@app.command()
+def demo(token_delay_ms: Annotated[float, typer.Option(help="Simulated time per token.")] = 30) -> None:
+    """Run the pipeline with model-free fakes and print per-stage latency."""
+    from livetrans.application.live.pipeline import Pipeline
+    from livetrans.testing.fakes import ConsoleSink, FakeTranslator, ScriptedSubtitles
+
+    lines = [
+        "Where were you last night?",
+        "I told you, I was at work.",
+        "Don't lie to me.",
+        "Where were you last night?",
+    ]
+    pipe = Pipeline(FakeTranslator(token_delay_ms / 1000), Lang.VI, text_sinks=[ConsoleSink()])
+    asyncio.run(pipe.run_subtitles(ScriptedSubtitles(lines, interval_s=0.2)))
+    console.print(pipe.latency.report())
+
+
+# ------------------------------------------------------------------------------ bench
+def _bench_out(out: Path | None) -> Path:
+    import time
+
+    return out or ROOT / "bench_results" / f"{time.strftime('%Y%m%d-%H%M')}-{sys.platform}"
+
+
+def _names(value: str, stage: str) -> list[str]:
+    names = [n.strip() for n in value.split(",") if n.strip()]
+    bad = [n for n in names if n not in CANDIDATES or CANDIDATES[n].stage != stage]
+    if bad:
+        ok = ", ".join(k for k, c in CANDIDATES.items() if c.stage == stage)
+        raise typer.BadParameter(f"unknown {stage} model(s) {bad}; choose from: {ok}")
+    return names
+
+
+@bench_app.command("mt")
+def bench_mt(
+    models: str,
+    data: Path = BENCH_DATA / "mt_dialogue.jsonl",
+    no_context: bool = False,
+    out: Path | None = None,
+    download: bool = False,
+) -> None:
+    """Translation latency + quality (comma-separated model names)."""
+    from livetrans.application.bench import report, runners
+
+    dest = _bench_out(out)
+    for name in _names(models, "mt"):
+        runners.run_mt(name, data, dest, download, use_context=not no_context)
+    console.print(report.write_report(dest).read_text(encoding="utf-8"))
+
+
+@bench_app.command("stt")
+def bench_stt(
+    models: str,
+    clips: Path = BENCH_DATA / "stt_clips.jsonl",
+    isolate: bool = False,
+    out: Path | None = None,
+    download: bool = False,
+) -> None:
+    """Speech recognition accuracy + speed on your own clips."""
+    from livetrans.application.bench import report, runners
+
+    dest = _bench_out(out)
+    for name in _names(models, "stt"):
+        runners.run_stt(name, clips, dest, download, isolate=isolate)
+    console.print(report.write_report(dest).read_text(encoding="utf-8"))
+
+
+@bench_app.command("tts")
+def bench_tts(
+    models: str,
+    lines: Path = BENCH_DATA / "tts_lines_vi.txt",
+    precision: str | None = None,
+    out: Path | None = None,
+    download: bool = False,
+) -> None:
+    """Voice-over speed."""
+    from livetrans.application.bench import report, runners
+
+    dest = _bench_out(out)
+    for name in _names(models, "tts"):
+        runners.run_tts(name, lines, dest, download, precision=precision)
+    console.print(report.write_report(dest).read_text(encoding="utf-8"))
+
+
+@bench_app.command("profile")
+def bench_profile(name: str, download: bool = False, out: Path | None = None) -> None:
+    """Every model of a hardware profile plus its alternatives, each in a fresh process (clean memory)."""
+    import subprocess
+
+    from livetrans.application.bench import report
+
+    prof = PROFILES[name]
+    dest = _bench_out(out)
+    clips = BENCH_DATA / "stt_clips.jsonl"
+    jobs = [["mt", m] for m in [prof.mt, *prof.alternatives.get("mt", [])]]
+    jobs.append(["mt", prof.mt, "--no-context"])
+    if clips.exists():
+        stt = dict.fromkeys([prof.stt, prof.batch_stt, *prof.alternatives.get("stt", [])])
+        jobs += [["stt", m] for m in stt if sys.platform in CANDIDATES[m].platforms]
+    else:
+        console.print(f"[yellow]skip STT[/]: add your clips to {clips} (see bench/README.md)")
+    jobs.append(["tts", prof.tts["vi"], *(["--precision", prof.tts_precision] if prof.tts_precision else [])])
+    failed = []
+    for job in jobs:
+        console.rule(" ".join(job))
+        cmd = [sys.executable, "-m", "livetrans", "bench", *job, "--out", str(dest)]
+        if subprocess.run([*cmd, *(["--download"] if download else [])], check=False).returncode:
+            failed.append(" ".join(job))
+    console.print(report.write_report(dest).read_text(encoding="utf-8"))
+    if failed:
+        console.print("[red]failed:[/] " + "; ".join(failed))
+
+
+@bench_app.command("report")
+def bench_report(folder: Path) -> None:
+    """Rebuild summary.md / mt_review.md for a results folder."""
+    from livetrans.application.bench import report
+
+    console.print(report.write_report(folder).read_text(encoding="utf-8"))
+
+
+def main() -> None:
+    try:
+        app()
+    except LivetransError as exc:
+        console.print(f"[red]error:[/] {exc}")
+        raise SystemExit(2) from exc
+
+
+if __name__ == "__main__":
+    main()

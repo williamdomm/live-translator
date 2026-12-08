@@ -1,32 +1,84 @@
 [project]
 name = "livetrans"
-version = "0.1.0"
-description = "Local, real-time movie translation: speech/subtitles -> subtitles/voice-over (vi, en, ja, zh)"
+version = "0.2.0"
+description = "Local movie translation for macOS and Windows: live (overlay / voice-over) and whole-video batch mode"
 readme = "README.md"
-requires-python = ">=3.11"
-dependencies = []
+requires-python = ">=3.12"
+authors = [{ name = "williamdomm" }]
+classifiers = [
+    "Programming Language :: Python :: 3.12",
+    "Operating System :: MacOS",
+    "Operating System :: Microsoft :: Windows",
+]
+# Core = what every mode needs. Platform/model specific pieces are extras so a machine only
+# installs what its profile uses.
+dependencies = [
+    "typer>=0.29",               # CLI
+    "rich>=15",                  # console output, progress, logging
+    "pydantic>=2.14",            # profiles / model catalog validation
+    "pydantic-settings>=2.16",   # LIVETRANS_* environment / .env settings
+    "platformdirs>=4.14",        # per-OS data folder for model weights
+    "openai>=3.60",              # client for llama-server's OpenAI-compatible API
+    "httpx>=0.28",               # llama-server health checks
+    "tenacity>=9.2",             # retries / waiting for servers
+    "huggingface-hub>=0.26",     # model downloads
+    "numpy>=2.2",
+]
 
 [project.optional-dependencies]
-# Each pipeline stage is a plugin; install only what the hardware profile needs.
-# Translation runs in llama.cpp's `llama-server` binary (installed separately), so it needs no extra here.
-capture-win = ["pyaudiowpatch>=0.2.12", "mss>=9.0"]
-capture-mac = ["pyobjc-framework-ScreenCaptureKit>=10.3", "pyobjc-framework-Vision>=10.3"]
-vad = ["silero-vad>=5.1", "numpy>=1.26"]
-stt-cohere = ["transformers[torch,audio]>=5.27"]  # first release with Cohere Transcribe 2 (model card)
-stt-mlx = ["mlx-whisper>=0.4"]          # Mac baseline
-stt-cpu = ["faster-whisper>=1.1"]       # Windows baseline
-isolator = ["inworld-voice-isolation"]
-tts = ["vieneu"]
-ocr-onnx = ["rapidocr-onnxruntime>=1.3"]
-ui = ["PySide6>=6.7"]
-bench = ["huggingface_hub>=0.26", "soundfile>=0.12", "numpy>=1.26", "psutil>=6"]
-batch = ["huggingface_hub>=0.26", "soundfile>=0.12", "numpy>=1.26"]   # + ffmpeg on PATH
+# --- batch mode (whole videos) ---
+batch = [
+    "av>=19",                    # PyAV: probe streams without a system ffprobe
+    "imageio-ffmpeg>=0.8",       # bundled ffmpeg binary (no separate install on Windows)
+    "pysubs2>=1.9",              # SRT/ASS/VTT read & write
+    "charset-normalizer>=3.5",   # subtitle encoding detection
+    "soundfile>=0.13",
+]
+scenes = ["scenedetect>=0.7", "opencv-python-headless>=4.10"]   # batch: real scene cuts for context resets
+# --- live mode ---
+live = [
+    "PySide6>=6.10",             # overlay window, region picker
+    "qasync>=0.28",              # asyncio <-> Qt event loop
+    "sounddevice>=0.5",          # voice-over playback
+    "pysilero-vad>=3.0",         # Silero VAD (ONNX, no torch)
+    "soxr>=1.0",                 # resampling capture audio to 16 kHz
+    "mss>=10",                   # screen region capture
+    "imagehash>=4.3",            # detect when on-screen subtitles change
+    "pillow>=11",
+]
+live-windows = [
+    "soundcard>=0.4.6; sys_platform == 'win32'",   # WASAPI loopback (works with headphones)
+    "pycaw>=20251023; sys_platform == 'win32'",    # lower other apps while speaking
+]
+live-macos = [
+    "pyobjc-framework-ScreenCaptureKit>=11; sys_platform == 'darwin'",  # system audio capture
+]
+# --- models ---
+stt-mlx = ["mlx-whisper>=0.4; sys_platform == 'darwin'"]
+stt-cpu = ["faster-whisper>=1.2"]
+stt-cohere = ["transformers[torch,audio]>=5.27"]
+ocr-macos = ["ocrmac>=1.0; sys_platform == 'darwin'"]
+ocr-onnx = ["rapidocr>=3.0", "onnxruntime>=1.20"]
+tts = ["vieneu>=3.7"]
+bench = ["jiwer>=4.0", "sacrebleu>=2.5", "psutil>=6", "soundfile>=0.13"]
+
+[tool.uv]
+# Benchmark-only Cohere (transformers 5.x) and VieNeu may pin different transformers versions:
+# resolve them as alternatives instead of forcing one environment to satisfy both.
+conflicts = [[{ extra = "stt-cohere" }, { extra = "tts" }]]
 
 [project.scripts]
-livetrans = "livetrans.cli:main"
+livetrans = "livetrans.cli.app:main"
 
 [dependency-groups]
-dev = ["pytest>=8", "pytest-asyncio>=0.24"]
+dev = [
+    "pytest>=8",
+    "pytest-asyncio>=1.0",
+    "pytest-cov>=6",
+    "ruff>=0.15",
+    "mypy>=2.0",
+    "pre-commit>=4",
+]
 
 [build-system]
 requires = ["hatchling"]
@@ -35,6 +87,52 @@ build-backend = "hatchling.build"
 [tool.hatch.build.targets.wheel]
 packages = ["src/livetrans"]
 
+# ---------------------------------------------------------------------------- tooling
+[tool.ruff]
+line-length = 110
+target-version = "py312"
+src = ["src", "tests"]
+
+[tool.ruff.lint]
+select = ["E", "F", "W", "I", "B", "UP", "SIM", "RUF", "PL", "N", "ASYNC", "PT", "C4", "PTH", "TID"]
+ignore = [
+    "PLR0913",  # keyword-only options are clearer than option objects for CLI-facing functions
+    "PLR2004",  # magic numbers are domain constants (sample rates, thresholds) documented in place
+    "PLC0415",  # heavy / platform-specific libraries are imported lazily on purpose
+    "RUF001", "RUF002", "RUF003",  # Vietnamese / CJK text in strings and comments is intended
+]
+
+[tool.ruff.lint.per-file-ignores]
+"tests/**" = ["PT018", "PLR0917", "E741", "N802"]
+"src/livetrans/cli/**" = ["PLR0917"]  # Typer maps each parameter to a CLI option
+"src/livetrans/adapters/capture/loopback_macos.py" = ["N802", "N817"]  # Objective-C selector names
+
+[tool.ruff.lint.pylint]
+max-positional-args = 6
+
+[tool.ruff.lint.flake8-tidy-imports]
+ban-relative-imports = "all"
+
+[tool.mypy]
+python_version = "3.12"
+packages = ["livetrans"]
+mypy_path = "src"
+ignore_missing_imports = true
+check_untyped_defs = true
+warn_unused_ignores = true
+warn_redundant_casts = true
+no_implicit_optional = true
+
+[[tool.mypy.overrides]]
+module = ["livetrans.domain.*", "livetrans.config.*"]
+disallow_untyped_defs = true
+
 [tool.pytest.ini_options]
 asyncio_mode = "auto"
 asyncio_default_fixture_loop_scope = "function"
+testpaths = ["tests"]
+markers = ["integration: needs ffmpeg or other external tools"]
+
+[tool.coverage.run]
+source = ["livetrans"]
+omit = ["src/livetrans/adapters/capture/*", "src/livetrans/adapters/overlay/*"]

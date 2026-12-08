@@ -12,9 +12,23 @@
                                     TextSink: overlay                         SpeechSink: TTS + hạ tiếng gốc
 ```
 
-4 chế độ = {audio, subtitle} × {text, speech}. Mỗi khối là một plugin theo `core/interfaces.py`.
+4 chế độ = {audio, screen} × {text, speech}. Mỗi khối là một adapter sau một *port* trong `domain/ports.py`.
 
-## Ngữ cảnh giữa các câu (`core/context.py`)
+## Phân lớp (ports & adapters)
+
+```
+cli/            Typer: parse tham số, in kết quả — không chứa logic
+application/    use case: live (pipeline, VAD segmenter, OCR source, voice-over), batch (job, dịch, dub), bench
+domain/         thuần Python, không I/O: kiểu dữ liệu, ngữ cảnh, ports (Protocol), đo độ trễ
+adapters/       mọi thư viện / API hệ điều hành: llm, stt, tts, vad, capture, ocr, overlay, media, ducking
+config/         settings (env LIVETRANS_*), catalog model, profile phần cứng
+testing/        fake cho test, không cần model
+```
+
+Quy tắc phụ thuộc: `cli → application → domain ← adapters`; `domain` không import gì ngoài thư viện chuẩn và
+numpy. Import thư viện nặng / theo nền tảng đặt trong hàm (lazy) để máy chỉ cần cài extra mình dùng.
+
+## Ngữ cảnh giữa các câu (`domain/context.py`)
 
 | Tầng | Làm gì | Mac M1 | 940MX |
 |---|---|---|---|
@@ -29,28 +43,33 @@ Prompt xếp từ ổn định nhất tới hay đổi nhất: sổ tay → tóm
 Giới hạn đã biết: tên đứng đầu câu tiếng Anh không được đoán là tên riêng; tiếng Trung không có bộ đoán tên rẻ
 nên mọi câu ≥ 4 chữ Hán đều được gửi cho LLM phụ.
 
-## Thư mục
+## Thư viện dùng cho từng việc
 
-| Đường dẫn | Nội dung |
+| Việc | Thư viện |
 |---|---|
-| `src/livetrans/core/` | kiểu dữ liệu, interface plugin, orchestrator, đo độ trễ |
-| `src/livetrans/config.py` | chế độ và profile phần cứng (`mac-m1`, `win-940mx`) |
-| `src/livetrans/plugins/capture/` | WASAPI process loopback (Win), Core Audio Process Tap / ScreenCaptureKit (Mac), chụp vùng màn hình |
-| `src/livetrans/plugins/ocr/` | Apple Vision, RapidOCR, Windows.Media.Ocr |
-| `src/livetrans/plugins/audio/` | Inworld Voice Isolator — để thử, không nằm trong profile (chậm trên CPU, không khử vang) |
-| `src/livetrans/plugins/stt/` | Silero VAD + Whisper large-v3-turbo (Mac, MLX) / Cohere Transcribe 2 Nano (940MX) |
-| `src/livetrans/plugins/mt/` | Hy-MT3 / Qwen3 qua `llama-server` (llama.cpp), prompt ngữ cảnh + xưng hô + bảng tên riêng |
-| `src/livetrans/plugins/tts/` | VieNeu-TTS v3 Turbo (Việt), Kokoro (Anh/Nhật/Trung) |
-| `src/livetrans/plugins/overlay/` | cửa sổ PySide6 trong suốt, click xuyên, luôn nằm trên, loại khỏi ảnh chụp |
-| `src/livetrans/models.py` | danh sách model ứng viên, nguồn tải, dung lượng, giấy phép |
-| `src/livetrans/bench/` | benchmark: độ trễ, RTF, WER/CER, chrF, bảng so sánh bản dịch |
-| `src/livetrans/plugins/dummy.py` | plugin giả không cần model, dùng cho test |
+| CLI, hiển thị, log | Typer, Rich |
+| Cấu hình, kiểm tra dữ liệu | pydantic, pydantic-settings, platformdirs |
+| Gọi LLM (llama-server) | openai SDK (API tương thích OpenAI), httpx, tenacity |
+| Tải model | huggingface_hub |
+| Đọc/ghi video | PyAV (probe), imageio-ffmpeg (ffmpeg kèm sẵn, không cần cài) |
+| Phụ đề | pysubs2 (SRT/ASS/VTT), charset-normalizer (đoán mã hoá) |
+| Chuyển cảnh (batch) | PySceneDetect |
+| VAD | pysilero-vad (Silero, không cần PyTorch) |
+| Nhận dạng giọng nói | mlx-whisper (Mac), faster-whisper (Windows) |
+| Âm thanh hệ thống | SoundCard (WASAPI loopback, Windows), ScreenCaptureKit qua PyObjC (macOS) |
+| Resample | soxr |
+| Chụp màn hình, phát hiện đổi phụ đề | mss, ImageHash |
+| OCR | ocrmac (Apple Vision), RapidOCR (ONNX) |
+| Overlay | PySide6 + qasync (asyncio trong vòng lặp Qt) |
+| Phát âm thanh, hạ âm lượng app khác | sounddevice, pycaw (Windows) |
+| Benchmark | jiwer (WER/CER), sacrebleu (chrF), psutil |
+| Chất lượng code | ruff, mypy, pytest, pre-commit, GitHub Actions (macOS + Windows) |
 
 ## Ràng buộc nền tảng quan trọng
 
-- Bắt tiếng hệ thống (kể cả tai nghe) **và loại tiếng của chính app**: Windows
-  `PROCESS_LOOPBACK_MODE_EXCLUDE_TARGET_PROCESS_TREE`; macOS `excludesCurrentProcessAudio` (ScreenCaptureKit)
-  hoặc Process Tap (14.2+, có thể tắt tiếng gốc để tự trộn lại khi thuyết minh).
+- Bắt tiếng hệ thống (kể cả tai nghe) **và không tự nghe lại thuyết minh**: macOS dùng
+  `excludesCurrentProcessAudio` của ScreenCaptureKit; Windows (SoundCard loopback) chặn bằng `EchoGate` — bỏ
+  phần âm thanh thu được trong lúc app đang đọc thuyết minh.
 - Overlay phải bị loại khỏi ảnh chụp để OCR không đọc lại bản dịch: `WDA_EXCLUDEFROMCAPTURE` / `SCContentFilter`.
 - Video có DRM thường bị chụp thành màu đen → dùng extension trình duyệt để lấy phụ đề dạng chữ.
 - Giấy phép: NLLB và MMS-TTS là CC-BY-NC (không thương mại).

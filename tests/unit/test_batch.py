@@ -1,0 +1,190 @@
+import pytest
+
+from livetrans.adapters.media import ffmpeg as media
+from livetrans.adapters.media.subtitles import Cue, detect_lang, parse_subtitles, read_subtitles, write_srt
+from livetrans.application.batch.discover import find_videos, parse_selection, sidecar_subtitles
+from livetrans.application.batch.job import BatchOptions, plan_video, run_video
+from livetrans.application.batch.translate import merge_cues, translate_cues
+from livetrans.config.profiles import PROFILES
+from livetrans.domain.types import Lang
+from livetrans.testing.fakes import FakeTranslator
+
+SRT = """1
+00:00:01,000 --> 00:00:02,500
+<i>If you walk out that door,</i>
+
+2
+00:00:02,700 --> 00:00:04,000
+don't bother coming back.
+
+3
+00:00:20,000 --> 00:00:21,000
+{\\an8}Mark, wait!
+"""
+
+
+def test_srt_roundtrip_and_cleanup(tmp_path):
+    cues = parse_subtitles(SRT)
+    assert [c.text for c in cues] == [
+        "If you walk out that door,",
+        "don't bother coming back.",
+        "Mark, wait!",
+    ]
+    assert cues[1].start == 2.7 and cues[2].end == 21.0
+    for c in cues:
+        c.translation = "Một câu dịch rất dài để kiểm tra việc tự xuống dòng của phụ đề tiếng Việt nhé"
+    p = tmp_path / "x.srt"
+    write_srt(cues, p, Lang.VI, bilingual=True)
+    back = read_subtitles(p)
+    assert len(back) == 3 and back[0].start == 1.0 and "If you walk" in back[0].text
+    assert "\n" in p.read_text(encoding="utf-8").split("\n\n")[0]
+
+
+def test_detect_lang():
+    assert detect_lang("Where were you last night?") is Lang.EN
+    assert detect_lang("おじいちゃん、まだ起きてるの？") is Lang.JA
+    assert detect_lang("陛下，边关急报！") is Lang.ZH
+    assert detect_lang("Tối qua anh đi đâu vậy?") is Lang.VI
+
+
+def test_selection():
+    assert parse_selection("all", 4) == [0, 1, 2, 3]
+    assert parse_selection("1,3-4", 5) == [0, 2, 3]
+    with pytest.raises(ValueError, match="outside"):
+        parse_selection("7", 5)
+
+
+def test_find_videos_and_sidecars(tmp_path):
+    (tmp_path / "s1").mkdir()
+    for name in ["b.mkv", "a.mp4", "notes.txt", "s1/c.avi", "a.en.srt", "a.vie.srt"]:
+        (tmp_path / name).write_text("x")
+    vids = find_videos([tmp_path])
+    assert [v.name for v in vids] == ["a.mp4", "b.mkv", "c.avi"]
+    assert [v.name for v in find_videos([tmp_path], recursive=False)] == ["a.mp4", "b.mkv"]
+    assert [(p.name, t) for p, t in sidecar_subtitles(tmp_path / "a.mp4")] == [
+        ("a.en.srt", "en"),
+        ("a.vie.srt", "vie"),
+    ]
+
+
+def fake_probe(streams, duration=600.0):
+    return lambda path: media.MediaInfo(path, duration, [media.Stream(*s) for s in streams])
+
+
+V = [(0, "video", "h264"), (1, "audio", "aac", "eng")]
+
+
+def test_plan_prefers_text_subs_and_reuses_target(tmp_path):
+    video = tmp_path / "m.mkv"
+    video.write_text("x")
+    prof = PROFILES["win-940mx"]
+    opts = BatchOptions(to=frozenset({"text"}), target=Lang.VI)
+    plan = plan_video(video, opts, prof, fake_probe([*V, (2, "subtitle", "subrip", "eng")]))
+    assert (plan.source, plan.source_ref, plan.source_lang) == ("stream", 2, Lang.EN)
+    (tmp_path / "m.en.srt").write_text(SRT, encoding="utf-8")
+    plan = plan_video(
+        video,
+        opts,
+        prof,
+        fake_probe([*V, (2, "subtitle", "subrip", "eng"), (3, "subtitle", "subrip", "vie")]),
+    )
+    assert plan.source == "sidecar" and plan.est_lines == 3
+    assert plan.existing_target == ("stream", 3) and any("dùng lại" in n for n in plan.notes)
+
+
+def test_plan_falls_back_to_audio_when_subs_are_images(tmp_path):
+    video = tmp_path / "m.mkv"
+    video.write_text("x")
+    plan = plan_video(
+        video,
+        BatchOptions(frozenset({"speech"}), Lang.VI),
+        PROFILES["mac-m1"],
+        fake_probe([*V, (2, "subtitle", "hdmv_pgs_subtitle", "eng")], duration=3600),
+    )
+    assert plan.source == "audio" and any("dạng ảnh" in n for n in plan.notes)
+    assert plan.est_s > 0
+
+
+def test_merge_cues_uses_gaps_between_cues():
+    cues = parse_subtitles(SRT)
+    merged = merge_cues(cues, Lang.EN)
+    assert [c.text for c in merged] == ["If you walk out that door, don't bother coming back.", "Mark, wait!"]
+    assert (merged[0].start, merged[0].end) == (1.0, 4.0)
+    far = [Cue(0, 1, "Wait,"), Cue(5, 6, "no.")]  # 4 s apart: not one sentence
+    assert len(merge_cues(far, Lang.EN)) == 2
+
+
+async def test_translate_cues_lookahead_resume_and_scene_cut():
+    cues = [Cue(0, 1, "a"), Cue(1, 2, "b"), Cue(2, 3, "c"), Cue(40, 41, "d")]
+    mt = FakeTranslator()
+    saved = []
+    out = await translate_cues(
+        cues, Lang.EN, Lang.VI, mt, lookahead=2, on_progress=saved.append, save_every=2
+    )
+    assert [c.translation for c in out] == ["[vi] a", "[vi] b", "[vi] c", "[vi] d"]
+    assert mt.contexts[0].upcoming == ("b", "c") and mt.contexts[2].upcoming == ("d",)
+    assert len(mt.contexts[2].lines) == 2 and mt.contexts[3].lines == ()  # 37 s gap = new scene
+    assert saved
+    mt2 = FakeTranslator()
+    again = await translate_cues(cues, Lang.EN, Lang.VI, mt2, done=out[:3])
+    assert mt2.calls == 1 and again[3].translation == "[vi] d"
+
+
+def test_build_dub_fits_lines_without_ffmpeg():
+    np = pytest.importorskip("numpy")
+    from livetrans.application.batch.dub import build_dub
+
+    class Synth:
+        sample_rate = 100
+
+        def synthesize(self, text):
+            return np.ones(int(len(text) * 10), np.float32) * 0.5, None  # 0.1 s per character
+
+    calls = []
+
+    def stretch(a, sr, f):
+        calls.append(round(f, 2))
+        return a[: int(len(a) / f)]
+
+    cues = [
+        Cue(0, 1, "x", "aaaaa"),
+        Cue(1, 2, "y", "bbbbbbbbbbbbbbbbbbbb"),
+        Cue(2, 2.2, "-", ""),
+        Cue(2.5, 3, "z", "c"),
+    ]
+    track, stats = build_dub(cues, Synth(), 5.0, stretch, max_speed=1.35)
+    # line 2 needs 2.0 s but has 1.42 s before line 4 -> capped at x1.35 -> 1.48 s
+    assert stats.lines == 3 and stats.sped_up == 1 and calls == [1.35]
+    assert track[0] == 0.5 and len(track) == 550
+    assert track[250] == 0 and track[256] == 0.5  # line 4 waits for line 2 to finish (+gap)
+
+
+class FakeEngines:
+    profile = PROFILES["win-940mx"]
+
+    def __init__(self):
+        self.mt = FakeTranslator()
+
+    def translator(self):
+        return self.mt
+
+    def memory(self):
+        return None
+
+
+async def test_run_video_text_from_sidecar_and_resume(tmp_path):
+    video = tmp_path / "m.mkv"
+    video.write_text("x")
+    (tmp_path / "m.en.srt").write_text(SRT, encoding="utf-8")
+    opts = BatchOptions(frozenset({"text"}), Lang.VI, out_dir=tmp_path / "out", mux=False)
+    plan = plan_video(video, opts, FakeEngines.profile, fake_probe(V))
+    eng = FakeEngines()
+    out = await run_video(plan, opts, eng, log=lambda m: None)
+    cues = read_subtitles(out["srt"])
+    assert [c.text for c in cues] == [
+        "[vi] If you walk out that door, don't bother coming back.",
+        "[vi] Mark, wait!",
+    ]
+    eng2 = FakeEngines()
+    await run_video(plan, opts, eng2, log=lambda m: None)
+    assert eng2.mt.calls == 0  # everything came from the work folder

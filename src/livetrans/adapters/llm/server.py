@@ -1,0 +1,129 @@
+"""Run llama.cpp's `llama-server` for one GGUF model.
+
+The server binary (not Python bindings) is used so new model architectures work as soon as llama.cpp
+supports them, the same binary runs on Metal (Mac), CUDA 12 / Vulkan (940MX) or CPU, and the prompt
+prefix stays in its KV cache between lines.
+"""
+
+from __future__ import annotations
+
+import logging
+import shutil
+import socket
+import subprocess
+import time
+from pathlib import Path
+from types import TracebackType
+from typing import IO, Self
+
+import httpx
+from tenacity import Retrying, retry_if_exception_type, stop_after_delay, wait_fixed
+
+from livetrans.config.settings import get_settings
+from livetrans.errors import ToolMissingError
+
+log = logging.getLogger(__name__)
+
+INSTALL_HINT = (
+    "Install llama.cpp — macOS: `brew install llama.cpp`; Windows: release zip from "
+    "github.com/ggml-org/llama.cpp (CUDA 12.x or Vulkan build for a 940MX) on PATH."
+)
+
+
+class _NotReadyError(Exception):
+    pass
+
+
+def _free_port() -> int:
+    with socket.socket() as s:
+        s.bind(("127.0.0.1", 0))
+        return int(s.getsockname()[1])
+
+
+class LlamaServer:
+    def __init__(
+        self,
+        model_path: str,
+        *,
+        n_gpu_layers: int = 99,
+        ctx: int = 4096,
+        binary: str | None = None,
+        log_path: Path | None = None,
+        startup_timeout_s: float = 600,
+    ) -> None:
+        exe = shutil.which(binary or get_settings().llama_server)
+        if exe is None:
+            raise ToolMissingError(f"`llama-server` not found. {INSTALL_HINT}")
+        self.port = _free_port()
+        self.base_url = f"http://127.0.0.1:{self.port}"
+        self._cmd = [
+            exe,
+            "-m",
+            model_path,
+            "--host",
+            "127.0.0.1",
+            "--port",
+            str(self.port),
+            "-ngl",
+            str(n_gpu_layers),
+            "-c",
+            str(ctx),
+            "--jinja",
+        ]
+        self._log_path = log_path
+        self._timeout = startup_timeout_s
+        self._proc: subprocess.Popen[bytes] | None = None
+        self._log_file: IO[bytes] | None = None
+        self.load_s: float | None = None
+
+    @property
+    def pid(self) -> int | None:
+        return self._proc.pid if self._proc else None
+
+    def __enter__(self) -> Self:
+        if self._log_path:
+            self._log_file = self._log_path.open("wb")
+        t0 = time.perf_counter()
+        log.info("starting llama-server: %s", " ".join(self._cmd[1:3]))
+        self._proc = subprocess.Popen(
+            self._cmd, stdout=self._log_file or subprocess.DEVNULL, stderr=subprocess.STDOUT
+        )
+        try:
+            for attempt in Retrying(
+                stop=stop_after_delay(self._timeout),
+                wait=wait_fixed(0.25),
+                retry=retry_if_exception_type(_NotReadyError),
+                reraise=True,
+            ):
+                with attempt:
+                    self._check_ready()
+        except BaseException:
+            self.__exit__(None, None, None)
+            raise
+        self.load_s = time.perf_counter() - t0
+        log.info("llama-server ready on port %d after %.1f s", self.port, self.load_s)
+        return self
+
+    def _check_ready(self) -> None:
+        assert self._proc is not None
+        if self._proc.poll() is not None:
+            raise RuntimeError(f"llama-server exited with code {self._proc.returncode}; see {self._log_path}")
+        try:
+            ok = httpx.get(f"{self.base_url}/health", timeout=1).status_code == 200
+        except httpx.HTTPError as exc:
+            raise _NotReadyError from exc
+        if not ok:
+            raise _NotReadyError
+
+    def __exit__(
+        self, exc_type: type[BaseException] | None, exc: BaseException | None, tb: TracebackType | None
+    ) -> None:
+        if self._proc and self._proc.poll() is None:
+            self._proc.terminate()
+            try:
+                self._proc.wait(timeout=10)
+            except subprocess.TimeoutExpired:
+                self._proc.kill()
+        if self._log_file:
+            self._log_file.close()
+            self._log_file = None

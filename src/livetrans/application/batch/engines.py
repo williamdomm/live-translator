@@ -1,0 +1,93 @@
+"""Models for batch mode, started lazily and only once per run (one llama-server for all videos)."""
+
+from __future__ import annotations
+
+from contextlib import ExitStack
+from pathlib import Path
+from types import TracebackType
+from typing import Any, Self
+
+from livetrans.config.catalog import CANDIDATES, resolve
+from livetrans.config.profiles import Profile
+from livetrans.domain.types import Lang
+from livetrans.errors import UnsupportedError
+
+
+def check_speech_supported(target: Lang) -> None:
+    if target is not Lang.VI:
+        raise UnsupportedError(
+            f"Voice-over into {target.value} is not available yet (only vi via VieNeu-TTS); "
+            "use --to text for this language."
+        )
+
+
+class Engines:
+    def __init__(self, profile: Profile, allow_download: bool, log_dir: Path) -> None:
+        self.profile = profile
+        self.allow_download = allow_download
+        self.log_dir = log_dir
+        self._stack = ExitStack()
+        self._translator: Any = None
+        self._memory: Any = None
+        self._memory_tried = False
+        self._stt: Any = None
+        self._synth: Any = None
+
+    def __enter__(self) -> Self:
+        return self
+
+    def __exit__(
+        self, exc_type: type[BaseException] | None, exc: BaseException | None, tb: TracebackType | None
+    ) -> None:
+        self._stack.close()
+
+    def _server(self, name: str) -> Any:
+        from livetrans.adapters.llm.server import LlamaServer
+
+        c = CANDIDATES[name]
+        self.log_dir.mkdir(parents=True, exist_ok=True)
+        return self._stack.enter_context(
+            LlamaServer(
+                resolve(c, self.allow_download), ctx=8192, log_path=self.log_dir / f"llama-{name}.log"
+            )
+        )
+
+    def translator(self) -> Any:
+        if self._translator is None:
+            from livetrans.adapters.llm.translator import LlamaTranslator
+
+            c = CANDIDATES[self.profile.mt]
+            self._translator = LlamaTranslator(self._server(c.name).base_url, c.prompt)
+        return self._translator
+
+    def memory(self) -> Any:
+        """General LLM for the glossary pass; None on profiles without room for it."""
+        if not self._memory_tried:
+            self._memory_tried = True
+            if self.profile.memory_llm:
+                from livetrans.adapters.llm.memory import LlamaMemory
+
+                self._memory = LlamaMemory(self._server(self.profile.memory_llm).base_url)
+        return self._memory
+
+    def transcriber(self) -> Any:
+        if self._stt is None:
+            from livetrans.adapters.stt.factory import load
+
+            c = CANDIDATES[self.profile.batch_stt]
+            stt = load(c, resolve(c, self.allow_download))
+            if not hasattr(stt, "transcribe_segments"):
+                raise UnsupportedError(
+                    f"{c.name} cannot produce timestamps; use a Whisper model for batch_stt"
+                )
+            self._stt = stt
+        return self._stt
+
+    def synth(self, target: Lang) -> Any:
+        check_speech_supported(target)
+        if self._synth is None:
+            from livetrans.adapters.tts.vieneu import VieneuSynth
+
+            resolve(CANDIDATES[self.profile.tts["vi"]], self.allow_download)
+            self._synth = VieneuSynth(precision=self.profile.tts_precision)
+        return self._synth

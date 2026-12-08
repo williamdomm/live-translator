@@ -1,13 +1,12 @@
 # Cài đặt trên Windows (laptop GeForce 940MX)
 
 Cùng một code chạy trên Windows và macOS. Khác biệt nằm ở profile `win-940mx` (tự chọn khi chạy trên Windows):
-Hy-MT3-1.8B trên GPU, Whisper turbo / Cohere Nano trên CPU, VieNeu fp32.
+Hy-MT3-1.8B trên GPU, Whisper (small cho live, turbo cho batch) trên CPU, VieNeu fp32.
 
 ## 1. Công cụ
 
 ```powershell
-winget install astral-sh.uv          # Python + quản lý gói
-winget install Gyan.FFmpeg           # ffmpeg + ffprobe (bắt buộc cho chế độ pipeline)
+winget install astral-sh.uv          # Python + quản lý gói (ffmpeg đi kèm app, không cần cài riêng)
 ```
 
 **llama.cpp (`llama-server.exe`)**: tải bản phát hành Windows từ github.com/ggml-org/llama.cpp/releases,
@@ -21,20 +20,30 @@ giải nén và thêm thư mục vào PATH.
 ## 2. Cài app
 
 ```powershell
-git clone <repo> live-translator
+git clone https://github.com/williamdomm/live-translator.git
 cd live-translator
-uv sync --extra batch --extra stt-cpu --extra tts
+uv sync --extra batch --extra live --extra live-windows --extra stt-cpu --extra ocr-onnx --extra tts
 ```
 
-## 3. Chạy chế độ pipeline (cả video)
+## 3. Chế độ live
+
+```powershell
+uv run livetrans live --source audio --to text --target vi --download   # âm thanh hệ thống, cả tai nghe
+uv run livetrans live --source screen --to text --target vi             # kéo chọn vùng phụ đề
+```
+
+Khi bật thuyết minh, app tạm hạ âm lượng các ứng dụng khác (pycaw) và bỏ qua phần âm thanh thu được trong lúc
+chính nó đang đọc, để không tự dịch lại giọng mình.
+
+## 4. Chế độ batch (cả video)
 
 ```powershell
 uv run livetrans batch "D:\Phim" --to text --target vi --dry-run      # xem kế hoạch + thời gian ước tính
 uv run livetrans batch "D:\Phim" --to text,speech --pick --download    # chọn video, cho phép tải model lần đầu
 ```
 
-Lần đầu cần tải khoảng 3,4 GB model: Hy-MT3-1.8B Q4 (1,35 GB), Whisper turbo CT2 (1,6 GB, chỉ khi phim
-không có phụ đề dạng chữ), VieNeu (~0,4 GB, chỉ khi có `speech`).
+Lần đầu cần tải: Hy-MT3-1.8B Q4 (1,35 GB); Whisper turbo CT2 (1,6 GB, batch khi phim không có phụ đề chữ)
+hoặc Whisper small (0,5 GB, live); VieNeu (~0,4 GB, khi có `speech`).
 
 ## Ước tính tốc độ trên 940MX (chưa đo)
 
