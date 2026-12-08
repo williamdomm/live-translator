@@ -57,7 +57,7 @@ def test_selection():
 def test_find_videos_and_sidecars(tmp_path):
     (tmp_path / "s1").mkdir()
     for name in ["b.mkv", "a.mp4", "notes.txt", "s1/c.avi", "a.en.srt", "a.vie.srt"]:
-        (tmp_path / name).write_text("x")
+        (tmp_path / name).write_text("x", encoding="utf-8")
     vids = find_videos([tmp_path])
     assert [v.name for v in vids] == ["a.mp4", "b.mkv", "c.avi"]
     assert [v.name for v in find_videos([tmp_path], recursive=False)] == ["a.mp4", "b.mkv"]
@@ -76,7 +76,7 @@ V = [(0, "video", "h264"), (1, "audio", "aac", "eng")]
 
 def test_plan_prefers_text_subs_and_reuses_target(tmp_path):
     video = tmp_path / "m.mkv"
-    video.write_text("x")
+    video.write_text("x", encoding="utf-8")
     prof = PROFILES["win-940mx"]
     opts = BatchOptions(to=frozenset({"text"}), target=Lang.VI)
     plan = plan_video(video, opts, prof, fake_probe([*V, (2, "subtitle", "subrip", "eng")]))
@@ -94,7 +94,7 @@ def test_plan_prefers_text_subs_and_reuses_target(tmp_path):
 
 def test_plan_falls_back_to_audio_when_subs_are_images(tmp_path):
     video = tmp_path / "m.mkv"
-    video.write_text("x")
+    video.write_text("x", encoding="utf-8")
     plan = plan_video(
         video,
         BatchOptions(frozenset({"speech"}), Lang.VI),
@@ -174,7 +174,7 @@ class FakeEngines:
 
 async def test_run_video_text_from_sidecar_and_resume(tmp_path):
     video = tmp_path / "m.mkv"
-    video.write_text("x")
+    video.write_text("x", encoding="utf-8")
     (tmp_path / "m.en.srt").write_text(SRT, encoding="utf-8")
     opts = BatchOptions(frozenset({"text"}), Lang.VI, out_dir=tmp_path / "out", mux=False)
     plan = plan_video(video, opts, FakeEngines.profile, fake_probe(V))

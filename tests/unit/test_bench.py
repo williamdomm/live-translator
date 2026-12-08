@@ -60,11 +60,11 @@ async def test_mt_rows_and_report(tmp_path):
     _write(tmp_path, "mt__fake", rows, {"stage": "mt", "candidate": "fake", "load_s": 1.0})
     _write(tmp_path, "mt__fake2", rows, {"stage": "mt", "candidate": "fake2", "load_s": 2.0})
     report.write_report(tmp_path)
-    summary = (tmp_path / "summary.md").read_text()
+    summary = (tmp_path / "summary.md").read_text(encoding="utf-8")
     assert "| mt__fake |" in summary and "| mt__fake2 |" in summary
-    review = (tmp_path / "mt_review.md").read_text()
+    review = (tmp_path / "mt_review.md").read_text(encoding="utf-8")
     assert "`mt__fake2`" in review and "en-couple" in review
-    assert json.loads((tmp_path / "mt__fake.meta.json").read_text())["hardware"]["cpu_count"]
+    assert json.loads((tmp_path / "mt__fake.meta.json").read_text(encoding="utf-8"))["hardware"]["cpu_count"]
 
 
 def test_profiles_reference_known_candidates():
