@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import asyncio
+import logging
 import threading
 from collections.abc import Iterable
 from pathlib import Path
@@ -37,6 +38,7 @@ from livetrans.errors import LivetransError
 
 LANG_LABELS = {Lang.VI: "Tiếng Việt", Lang.EN: "English", Lang.JA: "日本語", Lang.ZH: "中文"}
 STAGES = {"translate": "Đang dịch", "voice-over": "Đang tạo thuyết minh"}
+log = logging.getLogger(__name__)
 
 
 class RunCancelledError(Exception):
@@ -218,6 +220,9 @@ class BatchScreen(Screen[None]):
                 plans.append(plan_video(v, opts, profile))
             except LivetransError as exc:
                 self.app.call_from_thread(self._log, f"[yellow]Bỏ qua[/] {v.name}: {exc}")
+            except Exception as exc:  # unreadable file etc.: report it, keep the UI alive
+                log.exception("planning failed for %s", v)
+                self.app.call_from_thread(self._log, f"[red]Không đọc được[/] {v.name}: {exc!r}")
         self.app.call_from_thread(self._show_plans, plans)
         if run_after and plans:
             self.app.call_from_thread(self._start_run, plans, opts)
@@ -283,6 +288,12 @@ class BatchScreen(Screen[None]):
                     except LivetransError as exc:
                         call(self._log, f"[red]Lỗi:[/] {exc}")
                         continue
+                    except RunCancelledError:
+                        raise
+                    except Exception as exc:  # a library failure must not take the whole UI down
+                        log.exception("batch run failed for %s", plan.video)
+                        call(self._log, f"[red]Lỗi không mong muốn ở {plan.video.name}:[/] {exc!r}")
+                        continue
                     for kind, path in out.items():
                         call(self._log, f"  [green]✓[/] {kind}: {path}")
 
@@ -293,6 +304,9 @@ class BatchScreen(Screen[None]):
             call(self._log, "[yellow]Đã dừng.[/]")
         except LivetransError as exc:
             call(self._log, f"[red]Lỗi:[/] {exc}")
+        except Exception as exc:  # e.g. a model server that failed to start
+            log.exception("batch run failed")
+            call(self._log, f"[red]Lỗi không mong muốn:[/] {exc!r}")
         finally:
             call(self._set_running, False)
 

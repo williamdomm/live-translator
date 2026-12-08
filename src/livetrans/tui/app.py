@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import logging
+import os
 from typing import ClassVar
 
 from textual.app import App
@@ -52,5 +53,21 @@ class LivetransApp(App[None]):
         logging.getLogger().handlers = self._saved_handlers
 
 
+def prepare_process() -> None:
+    """Things that must happen before Textual takes over stdout/stderr.
+
+    Libraries used during a run (tqdm via mlx-whisper / huggingface_hub) create multiprocessing locks,
+    which start Python's resource-tracker helper process and hand it stderr's file descriptor. Inside
+    the UI stderr is captured and has no descriptor, so that start fails ("bad value(s) in fds_to_keep").
+    Start the tracker now, and turn library progress bars off: the UI draws its own.
+    """
+    os.environ.setdefault("TQDM_DISABLE", "1")
+    os.environ.setdefault("HF_HUB_DISABLE_PROGRESS_BARS", "1")
+    from multiprocessing import resource_tracker
+
+    resource_tracker.ensure_running()
+
+
 def run(profile: Profile | None = None) -> None:
+    prepare_process()
     LivetransApp(profile).run()

@@ -42,6 +42,7 @@ class MlxWhisper:
             path_or_hf_repo=self.repo,
             language=language,
             condition_on_previous_text=False,  # limits runaway repetition on film audio
+            verbose=None,  # no tqdm bar / printed transcript: callers show their own progress
         )
         return result
 
