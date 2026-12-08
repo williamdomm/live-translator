@@ -6,6 +6,7 @@ import logging
 from typing import ClassVar
 
 from textual.app import App
+from textual.notifications import SeverityLevel
 
 from livetrans.config.profiles import Profile, get_profile
 from livetrans.tui.batch import BatchScreen
@@ -22,7 +23,7 @@ class _NotifyHandler(logging.Handler):
         self.app = app
 
     def emit(self, record: logging.LogRecord) -> None:
-        severity = "error" if record.levelno >= logging.ERROR else "warning"
+        severity: SeverityLevel = "error" if record.levelno >= logging.ERROR else "warning"
         message = record.getMessage()
         try:
             self.app.call_from_thread(self.app.notify, message, severity=severity, timeout=8)
