@@ -56,6 +56,7 @@ async def translate_cues(
     scene_starts: Sequence[float] = (),
     on_progress: Callable[[list[Cue]], None] | None = None,
     save_every: int = 10,
+    on_line: Callable[[int, int], None] | None = None,
 ) -> list[Cue]:
     """`cues` must already be merged. `done` = cues translated by an earlier, interrupted run."""
     ctx = ContextManager(
@@ -90,6 +91,8 @@ async def translate_cues(
         seg.translation = "".join(parts).strip()
         ctx.commit(seg)
         result.append(Cue(c.start, c.end, c.text, seg.translation, c.speaker))
+        if on_line:
+            on_line(len(result), len(cues))
         if on_progress and (len(result) % save_every == 0 or i == len(cues) - 1):
             on_progress(result)
     return result

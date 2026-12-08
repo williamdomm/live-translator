@@ -23,6 +23,7 @@ dependencies = [
     "tenacity>=9.2",             # retries / waiting for servers
     "huggingface-hub>=0.26",     # model downloads
     "numpy>=2.2",
+    "textual>=8.0",              # interactive terminal UI (`livetrans ui`)
 ]
 
 [project.optional-dependencies]

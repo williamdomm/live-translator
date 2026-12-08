@@ -1,0 +1,133 @@
+/* livetrans terminal UI */
+
+Screen {
+    background: $background;
+}
+
+.section-title {
+    text-style: bold;
+    color: $accent;
+    margin: 1 0 0 0;
+}
+
+.hint {
+    width: 100%;
+    color: $text-muted;
+    margin: 0 0 1 0;
+}
+
+/* ------------------------------------------------------------------ home */
+#home {
+    align: center middle;
+    height: 1fr;
+}
+
+#title {
+    text-align: center;
+    text-style: bold;
+    color: $accent;
+    width: 100%;
+}
+
+#tagline, #sysinfo {
+    text-align: center;
+    width: 100%;
+    color: $text-muted;
+    margin-bottom: 1;
+}
+
+#cards {
+    height: auto;
+    align: center middle;
+}
+
+.card {
+    width: 32;
+    height: 7;
+    margin: 0 1;
+}
+
+.card:focus {
+    text-style: bold;
+    background: $accent;
+    color: $background;
+}
+
+/* ----------------------------------------------------------------- batch */
+#batch-top {
+    height: 1fr;
+}
+
+#browser {
+    width: 2fr;
+    border: round $primary;
+    padding: 0 1;
+}
+
+#settings {
+    width: 3fr;
+    border: round $primary;
+    padding: 0 1;
+}
+
+#queue {
+    height: 1fr;
+    min-height: 5;
+}
+
+.row {
+    height: auto;
+}
+
+.row > Select {
+    width: 1fr;
+}
+
+.row > Checkbox {
+    width: 1fr;
+}
+
+.buttons {
+    height: auto;
+    margin-top: 1;
+}
+
+.buttons > Button {
+    margin-right: 1;
+}
+
+#plans {
+    height: 8;
+    border: round $secondary;
+}
+
+#progress-row {
+    height: auto;
+    padding: 0 1;
+}
+
+#stage {
+    width: 28;
+}
+
+#log, #live-log, #models-log {
+    height: 10;
+    border: round $secondary;
+}
+
+/* ------------------------------------------------------------------ live */
+#live-form {
+    border: round $primary;
+    padding: 0 1;
+    height: auto;
+}
+
+#live-log {
+    height: 1fr;
+}
+
+/* ---------------------------------------------------------------- models */
+#models-table {
+    height: 1fr;
+    border: round $primary;
+}

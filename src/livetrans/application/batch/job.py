@@ -36,6 +36,7 @@ from livetrans.domain.types import Lang
 from livetrans.errors import MediaError
 
 Log = Callable[[str], None]
+Step = Callable[[str, int, int], None]  # (stage, done, total) for progress bars; may raise to cancel
 
 
 @dataclass
@@ -157,6 +158,11 @@ class _Job:
     log: Log
     out: Path
     work: Path
+    step: Step | None = None
+
+    def _step(self, stage: str, done: int, total: int) -> None:
+        if self.step:
+            self.step(stage, done, total)
 
     @property
     def target(self) -> Lang:
@@ -234,6 +240,7 @@ class _Job:
             done=done,
             on_progress=progress,
             scene_starts=cuts,
+            on_line=lambda done, total: self._step("translate", done, total),
         )
         save_json(translated, tr_json)
         return translated
@@ -260,7 +267,7 @@ class _Job:
             synth,
             self.plan.info.duration,
             media.time_stretch,
-            on_line=lambda i, n: self.log(f"  thuyết minh {i}/{n}") if i % 50 == 0 else None,
+            on_line=lambda i, n: self._step("voice-over", i, n),
         )
         dub_wav = self.work / f"dub.{self.target.value}.wav"
         sf.write(dub_wav, track, synth.sample_rate)
@@ -272,11 +279,13 @@ class _Job:
         return voice
 
 
-async def run_video(plan: Plan, opts: BatchOptions, engines: Any, log: Log = print) -> dict[str, Path]:
+async def run_video(
+    plan: Plan, opts: BatchOptions, engines: Any, log: Log = print, step: Step | None = None
+) -> dict[str, Path]:
     out = opts.out_dir or plan.video.parent
     work = out / f"{plan.video.stem}.livetrans"
     work.mkdir(parents=True, exist_ok=True)
-    job = _Job(plan, opts, engines, log, out, work)
+    job = _Job(plan, opts, engines, log, out, work, step)
     t0 = time.perf_counter()
 
     cues = job.source_cues()

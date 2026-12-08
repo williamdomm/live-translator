@@ -47,7 +47,7 @@ PROFILES: dict[str, Profile] = {
         memory_llm="qwen3-4b-q4",  # second llama-server; ~2.5 GB next to Hy-MT3-7B
         summary_every=20,
         alternatives={"stt": ["cohere-nano"], "mt": ["hymt3-1.8b-q4", "qwen3-4b-q4"]},
-        est_mt_s_per_line=0.9,
+        est_mt_s_per_line=3.0,  # measured: Hy-MT3-7B Q4 on an M1, ~2.8 s per line
         est_stt_rtf=0.1,
         est_tts_rtf=0.15,
     ),

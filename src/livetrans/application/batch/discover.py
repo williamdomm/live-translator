@@ -19,6 +19,7 @@ def find_videos(inputs: list[Path], recursive: bool = True) -> list[Path]:
             found.append(p)
         elif not p.exists():
             raise SystemExit(f"Not found: {p}")
+    found = [f for f in found if not is_livetrans_output(f)]
     seen, out = set(), []
     for f in sorted(found, key=lambda x: (str(x.parent).lower(), x.name.lower())):
         key = f.resolve()
@@ -26,6 +27,19 @@ def find_videos(inputs: list[Path], recursive: bool = True) -> list[Path]:
             seen.add(key)
             out.append(f)
     return out
+
+
+_OUTPUT_LANGS = ("vi", "en", "ja", "zh")
+
+
+def is_livetrans_output(f: Path) -> bool:
+    """`movie.vi.mkv` written by batch mode (its work folder `movie.livetrans/` sits next to it)."""
+    stem = Path(f.stem)
+    return (
+        f.suffix.lower() == ".mkv"
+        and stem.suffix.lstrip(".") in _OUTPUT_LANGS
+        and (f.parent / f"{stem.stem}.livetrans").is_dir()
+    )
 
 
 def parse_selection(spec: str, n: int) -> list[int]:

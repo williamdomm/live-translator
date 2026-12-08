@@ -21,7 +21,7 @@ from livetrans.domain.types import Lang
 from livetrans.errors import LivetransError
 
 app = typer.Typer(
-    no_args_is_help=True,
+    invoke_without_command=True,
     add_completion=False,
     help="Local movie translation (vi · en · ja · zh): live overlay / voice-over and whole videos.",
 )
@@ -42,7 +42,11 @@ def _outputs(value: str) -> frozenset[str]:
 
 
 @app.callback()
-def _setup(verbose: Annotated[bool, typer.Option("--verbose", "-v", help="Debug logging.")] = False) -> None:
+def _setup(
+    ctx: typer.Context,
+    verbose: Annotated[bool, typer.Option("--verbose", "-v", help="Debug logging.")] = False,
+) -> None:
+    """Without a command, opens the interactive terminal UI."""
     for stream in (sys.stdout, sys.stderr):  # Windows consoles default to a legacy code page
         if hasattr(stream, "reconfigure"):
             stream.reconfigure(encoding="utf-8", errors="replace")
@@ -53,6 +57,16 @@ def _setup(verbose: Annotated[bool, typer.Option("--verbose", "-v", help="Debug 
     )
     for noisy in ("httpx", "httpcore", "openai", "huggingface_hub"):  # one line per HTTP call otherwise
         logging.getLogger(noisy).setLevel(logging.WARNING)
+    if ctx.invoked_subcommand is None:
+        ui()
+
+
+@app.command()
+def ui(profile: Annotated[str | None, typer.Option(help="Hardware profile (default by OS).")] = None) -> None:
+    """Interactive terminal UI: pick videos, run batch jobs, start live mode, manage models."""
+    from livetrans.tui.app import run
+
+    run(get_profile(profile))
 
 
 # ------------------------------------------------------------------------------- live

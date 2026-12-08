@@ -201,3 +201,11 @@ def test_engines_continue_without_missing_memory_model(tmp_path, monkeypatch):
             assert eng.memory() is None  # Qwen3-4B GGUF absent and downloads not allowed
     finally:
         get_settings.cache_clear()
+
+
+def test_find_videos_skips_our_own_outputs(tmp_path):
+    for name in ["film.mkv", "film.vi.mkv", "other.en.mkv"]:
+        (tmp_path / name).write_text("x", encoding="utf-8")
+    (tmp_path / "film.livetrans").mkdir()
+    # film.vi.mkv is ours (work folder next to it); other.en.mkv is a user file
+    assert [v.name for v in find_videos([tmp_path])] == ["film.mkv", "other.en.mkv"]

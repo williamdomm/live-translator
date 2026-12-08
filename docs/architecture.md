@@ -18,6 +18,7 @@
 
 ```
 cli/            Typer: parse tham số, in kết quả — không chứa logic
+tui/            Textual: giao diện terminal (gọi application, chạy live trong tiến trình con)
 application/    use case: live (pipeline, VAD segmenter, OCR source, voice-over), batch (job, dịch, dub), bench
 domain/         thuần Python, không I/O: kiểu dữ liệu, ngữ cảnh, ports (Protocol), đo độ trễ
 adapters/       mọi thư viện / API hệ điều hành: llm, stt, tts, vad, capture, ocr, overlay, media, ducking
@@ -47,7 +48,7 @@ nên mọi câu ≥ 4 chữ Hán đều được gửi cho LLM phụ.
 
 | Việc | Thư viện |
 |---|---|
-| CLI, hiển thị, log | Typer, Rich |
+| CLI, giao diện terminal, hiển thị, log | Typer, Textual, Rich |
 | Cấu hình, kiểm tra dữ liệu | pydantic, pydantic-settings, platformdirs |
 | Gọi LLM (llama-server) | openai SDK (API tương thích OpenAI), httpx, tenacity |
 | Tải model | huggingface_hub |

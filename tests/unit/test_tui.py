@@ -1,0 +1,80 @@
+"""Terminal UI driven headlessly with Textual's pilot (no models, no terminal)."""
+
+import pytest
+
+pytest.importorskip("textual")
+
+from textual.widgets import Checkbox, DataTable, Input, SelectionList, Static
+
+from livetrans.config.catalog import CANDIDATES
+from livetrans.config.profiles import PROFILES
+from livetrans.tui.app import LivetransApp
+from livetrans.tui.live import live_command
+
+SIZE = (140, 45)
+
+
+async def test_home_shows_profile_and_opens_every_screen():
+    app = LivetransApp(PROFILES["win-940mx"])
+    async with app.run_test(size=SIZE) as pilot:
+        await pilot.pause()
+        assert "win-940mx" in str(app.screen.query_one("#sysinfo", Static).render())
+        for key, screen in (("m", "ModelsScreen"), ("b", "BatchScreen"), ("l", "LiveScreen")):
+            await pilot.press(key)
+            await pilot.pause()
+            assert type(app.screen).__name__ == screen
+            await pilot.press("escape")
+            await pilot.pause()
+            assert type(app.screen).__name__ == "HomeScreen"
+
+
+async def test_models_screen_lists_catalog_and_marks_profile_models():
+    app = LivetransApp(PROFILES["mac-m1"])
+    async with app.run_test(size=SIZE) as pilot:
+        await pilot.press("m")
+        await pilot.pause()
+        table = app.screen.query_one("#models-table", DataTable)
+        assert table.row_count == len(CANDIDATES)
+        first = table.get_row_at(0)
+        assert first[0] == "★"  # profile models are listed first
+
+
+async def test_batch_screen_adds_videos_and_validates_options(tmp_path):
+    (tmp_path / "a.mkv").write_text("x", encoding="utf-8")
+    (tmp_path / "b.mp4").write_text("x", encoding="utf-8")
+    app = LivetransApp(PROFILES["mac-m1"])
+    async with app.run_test(size=SIZE) as pilot:
+        await pilot.press("b")
+        await pilot.pause()
+        screen = app.screen
+        screen.query_one("#path", Input).value = str(tmp_path)
+        await pilot.press("tab")  # leave the input focus untouched; submit programmatically below
+        screen._current_dir = tmp_path
+        screen.query_one("#add-dir").press()
+        await pilot.pause()
+        assert [v.name for v in screen.selected_videos()] == ["a.mkv", "b.mp4"]
+        assert len(screen.query_one("#queue", SelectionList).selected) == 2
+
+        screen.query_one("#out-text", Checkbox).value = False
+        await pilot.pause()
+        assert screen.options() is None  # nothing to produce
+        screen.query_one("#out-speech", Checkbox).value = True
+        await pilot.pause()
+        opts = screen.options()
+        assert opts is not None and opts.to == frozenset({"speech"})
+
+
+def test_live_command_line():
+    cmd = live_command("screen", "vi", ["text", "speech"], show_source=True, download=False)
+    assert cmd[1:] == [
+        "-m",
+        "livetrans",
+        "live",
+        "--source",
+        "screen",
+        "--to",
+        "text,speech",
+        "--target",
+        "vi",
+        "--show-source",
+    ]

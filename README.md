@@ -37,6 +37,19 @@ Model tải về lần đầu khi thêm `--download` (GGUF vào thư mục dữ 
 
 ## Dùng
 
+**Giao diện** — chạy `livetrans` không kèm tham số (hoặc `livetrans ui`) để mở giao diện trong terminal:
+chọn video bằng cây thư mục, xem kế hoạch, chạy có thanh tiến độ và nút dừng; bật/tắt dịch trực tiếp;
+xem và tải model (kiểm tra dung lượng ổ đĩa trước khi tải). Dùng được cả chuột lẫn phím.
+
+```bash
+uv run livetrans
+```
+
+![Trang chủ](docs/images/tui-home.svg)
+![Dịch video](docs/images/tui-batch.svg)
+
+**Dòng lệnh** — mọi việc trong giao diện đều làm được bằng lệnh:
+
 ```bash
 # Live: nghe âm thanh hệ thống, hiện phụ đề tiếng Việt
 uv run livetrans live --source audio --to text --target vi --download
@@ -60,5 +73,7 @@ uv run livetrans batch ~/Movies --to text,speech --target vi --pick --download
 - [x] Batch (macOS + Windows): phụ đề / âm thanh → .srt, thuyết minh, .mkv; tiếp tục khi bị ngắt
 - [x] Live: âm thanh hệ thống (Windows WASAPI, macOS ScreenCaptureKit) / OCR màn hình → overlay, thuyết minh
 - [x] Benchmark model; CI (ruff, mypy, pytest trên macOS + Windows)
-- [ ] Chạy thử với model thật trên M1 và 940MX; đo độ trễ thực tế
+- [x] Giao diện terminal (Textual): dịch video, dịch trực tiếp, quản lý model
+- [x] Chạy thật trên M1: Hy-MT3-7B, Whisper turbo, VieNeu (số đo trong docs/latency.md)
+- [ ] Chạy thật trên 940MX; chạy thật chế độ live
 - [ ] Thuyết minh Anh/Nhật/Trung; Cohere Nano GGUF; extension trình duyệt cho phim có DRM

@@ -1,0 +1,312 @@
+"""Batch screen: choose videos and options, preview the plan, run with progress, stop at any time."""
+
+from __future__ import annotations
+
+import asyncio
+import threading
+from collections.abc import Iterable
+from pathlib import Path
+from typing import ClassVar
+
+from textual import on, work
+from textual.app import ComposeResult
+from textual.binding import Binding, BindingType
+from textual.containers import Horizontal, Vertical
+from textual.screen import Screen
+from textual.widgets import (
+    Button,
+    Checkbox,
+    DataTable,
+    DirectoryTree,
+    Footer,
+    Header,
+    Input,
+    Label,
+    ProgressBar,
+    RichLog,
+    Select,
+    SelectionList,
+)
+
+from livetrans.application.batch.discover import VIDEO_EXT, find_videos
+from livetrans.application.batch.engines import Engines
+from livetrans.application.batch.job import BatchOptions, Plan, plan_video, run_video
+from livetrans.config.settings import get_settings
+from livetrans.domain.types import Lang
+from livetrans.errors import LivetransError
+
+LANG_LABELS = {Lang.VI: "Tiếng Việt", Lang.EN: "English", Lang.JA: "日本語", Lang.ZH: "中文"}
+STAGES = {"translate": "Đang dịch", "voice-over": "Đang tạo thuyết minh"}
+
+
+class RunCancelledError(Exception):
+    """Raised from the progress hook when the user presses Stop; finished work stays cached."""
+
+
+class VideoTree(DirectoryTree):
+    def filter_paths(self, paths: Iterable[Path]) -> Iterable[Path]:
+        return [
+            p for p in paths if not p.name.startswith(".") and (p.is_dir() or p.suffix.lower() in VIDEO_EXT)
+        ]
+
+
+def _duration(seconds: float) -> str:
+    if seconds < 90:
+        return f"~{max(1, round(seconds))} giây"
+    if seconds < 5400:
+        return f"~{round(seconds / 60)} phút"
+    return f"~{seconds / 3600:.1f} giờ"
+
+
+def _start_dir() -> Path:
+    movies = Path.home() / "Movies"
+    return movies if movies.is_dir() else Path.home()
+
+
+class BatchScreen(Screen[None]):
+    BINDINGS: ClassVar[list[BindingType]] = [
+        Binding("escape", "app.pop_screen", "Quay lại"),
+        Binding("p", "plan", "Xem kế hoạch"),
+        Binding("r", "run", "Bắt đầu"),
+        Binding("s", "stop", "Dừng"),
+    ]
+
+    def __init__(self) -> None:
+        super().__init__()
+        self._videos: list[Path] = []
+        self._current_dir = _start_dir()
+        self._cancel = threading.Event()
+
+    # ------------------------------------------------------------------ layout
+    def compose(self) -> ComposeResult:
+        yield Header(show_clock=True)
+        with Horizontal(id="batch-top"):
+            with Vertical(id="browser"):
+                yield Label("1 · Chọn video", classes="section-title")
+                yield Label("Bấm vào video để thêm, hoặc dán đường dẫn rồi Enter", classes="hint")
+                yield Input(placeholder="Dán đường dẫn file hoặc thư mục…", id="path")
+                yield VideoTree(self._current_dir, id="tree")
+                with Horizontal(classes="buttons"):
+                    yield Button("Thêm cả thư mục", id="add-dir")
+                    yield Button("Xoá danh sách", id="clear")
+            with Vertical(id="settings"):
+                yield Label("2 · Danh sách & tuỳ chọn", classes="section-title")
+                yield SelectionList[str](id="queue")
+                with Horizontal(classes="row"):
+                    yield Select(
+                        [(v, k.value) for k, v in LANG_LABELS.items()],
+                        value="vi",
+                        allow_blank=False,
+                        prompt="Dịch sang",
+                        id="target",
+                    )
+                    yield Select(
+                        [("Tự nhận ngôn ngữ nguồn", "auto")] + [(v, k.value) for k, v in LANG_LABELS.items()],
+                        value="auto",
+                        allow_blank=False,
+                        id="source",
+                    )
+                with Horizontal(classes="row"):
+                    yield Checkbox("Phụ đề (.srt)", value=True, id="out-text")
+                    yield Checkbox("Thuyết minh", value=False, id="out-speech")
+                    yield Checkbox("Song ngữ", value=False, id="bilingual")
+                with Horizontal(classes="row"):
+                    yield Checkbox("Dò chuyển cảnh", value=False, id="scenes")
+                    yield Checkbox("Cho phép tải model", value=False, id="download")
+                    yield Checkbox("Làm lại từ đầu", value=False, id="force")
+                with Horizontal(classes="buttons"):
+                    yield Button("Xem kế hoạch", id="plan")
+                    yield Button("▶ Bắt đầu", id="run", variant="success")
+                    yield Button("■ Dừng", id="stop", variant="error", disabled=True)
+        yield DataTable(id="plans", zebra_stripes=True)
+        with Horizontal(id="progress-row"):
+            yield Label("Sẵn sàng", id="stage")
+            yield ProgressBar(id="progress", show_eta=True)
+        yield RichLog(id="log", markup=True, wrap=True)
+        yield Footer()
+
+    def on_mount(self) -> None:
+        table = self.query_one("#plans", DataTable)
+        table.add_columns("Video", "Nguồn", "Ngôn ngữ", "Số câu", "Ước tính", "Ghi chú")
+
+    # ------------------------------------------------------------------ queue
+    def _add(self, paths: Iterable[Path]) -> None:
+        queue = self.query_one("#queue", SelectionList)
+        added = 0
+        for p in paths:
+            if p not in self._videos:
+                self._videos.append(p)
+                queue.add_option((p.name, str(p), True))
+                added += 1
+        self.notify(f"Đã thêm {added} video" if added else "Video đã có trong danh sách")
+
+    @on(DirectoryTree.FileSelected)
+    def _file_selected(self, event: DirectoryTree.FileSelected) -> None:
+        self._add([event.path])
+
+    @on(DirectoryTree.DirectorySelected)
+    def _dir_selected(self, event: DirectoryTree.DirectorySelected) -> None:
+        self._current_dir = event.path
+
+    @on(Input.Submitted, "#path")
+    def _path_entered(self, event: Input.Submitted) -> None:
+        path = Path(event.value.strip().strip("'\"")).expanduser()
+        if path.is_dir():
+            self._current_dir = path
+            self.query_one("#tree", VideoTree).path = path
+        elif path.is_file() and path.suffix.lower() in VIDEO_EXT:
+            self._add([path])
+        else:
+            self.notify("Không thấy file video hoặc thư mục đó", severity="error")
+
+    @on(Button.Pressed, "#add-dir")
+    def _add_dir(self) -> None:
+        self._add(find_videos([self._current_dir]))
+
+    @on(Button.Pressed, "#clear")
+    def _clear(self) -> None:
+        self._videos.clear()
+        self.query_one("#queue", SelectionList).clear_options()
+        self.query_one("#plans", DataTable).clear()
+
+    # ---------------------------------------------------------------- options
+    def options(self) -> BatchOptions | None:
+        outputs = {
+            k
+            for k, cid in (("text", "#out-text"), ("speech", "#out-speech"))
+            if self.query_one(cid, Checkbox).value
+        }
+        target = Lang(str(self.query_one("#target", Select).value))
+        if not outputs:
+            self.notify("Chọn ít nhất một đầu ra: phụ đề hoặc thuyết minh", severity="error")
+            return None
+        if "speech" in outputs and target is not Lang.VI:
+            self.notify("Thuyết minh hiện chỉ có tiếng Việt", severity="error")
+            return None
+        source = str(self.query_one("#source", Select).value)
+        return BatchOptions(
+            to=frozenset(outputs),
+            target=target,
+            source=None if source == "auto" else Lang(source),
+            bilingual=self.query_one("#bilingual", Checkbox).value,
+            scene_detect=self.query_one("#scenes", Checkbox).value,
+            force=self.query_one("#force", Checkbox).value,
+        )
+
+    def selected_videos(self) -> list[Path]:
+        chosen = set(self.query_one("#queue", SelectionList).selected)
+        return [v for v in self._videos if str(v) in chosen]
+
+    # ------------------------------------------------------------------- plan
+    @on(Button.Pressed, "#plan")
+    def action_plan(self) -> None:
+        opts = self.options()
+        videos = self.selected_videos()
+        if opts is None:
+            return
+        if not videos:
+            self.notify("Chưa chọn video nào", severity="warning")
+            return
+        self._make_plans(videos, opts, run_after=False)
+
+    @work(thread=True, exclusive=True, group="plan")
+    def _make_plans(self, videos: list[Path], opts: BatchOptions, run_after: bool) -> None:
+        profile = self.app.profile  # type: ignore[attr-defined]
+        plans: list[Plan] = []
+        for v in videos:
+            try:
+                plans.append(plan_video(v, opts, profile))
+            except LivetransError as exc:
+                self.app.call_from_thread(self._log, f"[yellow]Bỏ qua[/] {v.name}: {exc}")
+        self.app.call_from_thread(self._show_plans, plans)
+        if run_after and plans:
+            self.app.call_from_thread(self._start_run, plans, opts)
+
+    def _show_plans(self, plans: list[Plan]) -> None:
+        table = self.query_one("#plans", DataTable)
+        table.clear()
+        names = {"sidecar": "phụ đề kèm theo", "stream": "phụ đề trong video", "audio": "âm thanh"}
+        for p in plans:
+            table.add_row(
+                p.video.name,
+                names[p.source],
+                p.source_lang.value if p.source_lang else "tự nhận",
+                str(p.est_lines),
+                _duration(p.est_s),
+                "; ".join(p.notes),
+            )
+        total = sum(p.est_s for p in plans)
+        self._log(f"Kế hoạch: {len(plans)} video, ước tính thô {_duration(total)}")
+
+    # -------------------------------------------------------------------- run
+    @on(Button.Pressed, "#run")
+    def action_run(self) -> None:
+        opts = self.options()
+        videos = self.selected_videos()
+        if opts is None:
+            return
+        if not videos:
+            self.notify("Chưa chọn video nào", severity="warning")
+            return
+        self._make_plans(videos, opts, run_after=True)
+
+    def _start_run(self, plans: list[Plan], opts: BatchOptions) -> None:
+        self._cancel.clear()
+        self._set_running(True)
+        self._run(plans, opts, self.query_one("#download", Checkbox).value)
+
+    @on(Button.Pressed, "#stop")
+    def action_stop(self) -> None:
+        self._cancel.set()
+        self._log("[yellow]Sẽ dừng sau câu đang làm — phần đã xong được giữ lại, chạy lại sẽ làm tiếp.[/]")
+
+    @work(thread=True, exclusive=True, group="run")
+    def _run(self, plans: list[Plan], opts: BatchOptions, allow_download: bool) -> None:
+        profile = self.app.profile  # type: ignore[attr-defined]
+        call = self.app.call_from_thread
+
+        def step(stage: str, done: int, total: int) -> None:
+            if self._cancel.is_set():
+                raise RunCancelledError
+            call(self._progress, stage, done, total)
+
+        async def run_all() -> None:
+            with Engines(profile, allow_download, get_settings().models_dir.parent / "logs") as engines:
+                for n, plan in enumerate(plans, 1):
+                    if self._cancel.is_set():
+                        break
+                    call(self._log, f"[b]── [{n}/{len(plans)}] {plan.video.name}[/b]")
+                    try:
+                        out = await run_video(
+                            plan, opts, engines, log=lambda m: call(self._log, m), step=step
+                        )
+                    except LivetransError as exc:
+                        call(self._log, f"[red]Lỗi:[/] {exc}")
+                        continue
+                    for kind, path in out.items():
+                        call(self._log, f"  [green]✓[/] {kind}: {path}")
+
+        try:
+            asyncio.run(run_all())
+            call(self._log, "[yellow]Đã dừng.[/]" if self._cancel.is_set() else "[green]Xong tất cả.[/]")
+        except RunCancelledError:
+            call(self._log, "[yellow]Đã dừng.[/]")
+        except LivetransError as exc:
+            call(self._log, f"[red]Lỗi:[/] {exc}")
+        finally:
+            call(self._set_running, False)
+
+    # ---------------------------------------------------------------- helpers
+    def _progress(self, stage: str, done: int, total: int) -> None:
+        self.query_one("#stage", Label).update(f"{STAGES.get(stage, stage)} {done}/{total}")
+        self.query_one("#progress", ProgressBar).update(total=total, progress=done)
+
+    def _set_running(self, running: bool) -> None:
+        self.query_one("#run", Button).disabled = running
+        self.query_one("#plan", Button).disabled = running
+        self.query_one("#stop", Button).disabled = not running
+        if not running:
+            self.query_one("#stage", Label).update("Sẵn sàng")
+
+    def _log(self, message: str) -> None:
+        self.query_one("#log", RichLog).write(message)
