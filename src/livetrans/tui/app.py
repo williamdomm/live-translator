@@ -63,9 +63,10 @@ def prepare_process() -> None:
     """
     os.environ.setdefault("TQDM_DISABLE", "1")
     os.environ.setdefault("HF_HUB_DISABLE_PROGRESS_BARS", "1")
-    from multiprocessing import resource_tracker
+    if os.name == "posix":  # Windows has no resource tracker (semaphores are kernel objects there)
+        from multiprocessing import resource_tracker
 
-    resource_tracker.ensure_running()
+        resource_tracker.ensure_running()
 
 
 def run(profile: Profile | None = None) -> None:

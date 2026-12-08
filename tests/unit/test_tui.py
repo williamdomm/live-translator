@@ -90,4 +90,5 @@ def test_prepare_process_starts_resource_tracker_and_silences_progress_bars(monk
     import os
 
     assert os.environ["TQDM_DISABLE"] == "1"
-    assert resource_tracker._resource_tracker._fd is not None  # running before the UI owns stderr
+    if os.name == "posix":
+        assert resource_tracker._resource_tracker._fd is not None  # running before the UI owns stderr
