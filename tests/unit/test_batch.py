@@ -209,3 +209,31 @@ def test_find_videos_skips_our_own_outputs(tmp_path):
     (tmp_path / "film.livetrans").mkdir()
     # film.vi.mkv is ours (work folder next to it); other.en.mkv is a user file
     assert [v.name for v in find_videos([tmp_path])] == ["film.mkv", "other.en.mkv"]
+
+
+async def test_short_line_that_drifts_to_the_next_line_is_retried_without_lookahead():
+    class Drifty:
+        def __init__(self):
+            self.calls = []
+
+        async def translate(self, seg, target, ctx):
+            self.calls.append(ctx.upcoming)
+            if ctx.upcoming and seg.text == "Star Wars":
+                yield "Thuyền trưởng, chúng ta phải hủy bỏ ngay bây giờ!"  # the next line, not this one
+            else:
+                yield f"[{seg.text}]"
+
+    mt = Drifty()
+    cues = [Cue(0, 1, "Star Wars"), Cue(2, 3, "Captain, we have to abort!")]
+    out = await translate_cues(cues, Lang.EN, Lang.VI, mt, lookahead=1)
+    assert out[0].translation == "[Star Wars]"
+    assert mt.calls[0] == ("Captain, we have to abort!",) and mt.calls[1] == ()
+
+
+def test_whisper_segment_filter():
+    from livetrans.adapters.stt.whisper import keep_segment
+
+    assert keep_segment(0.1, -0.3, 1.5)
+    assert not keep_segment(0.1, -1.4, 1.5)  # low confidence: typical music hallucination
+    assert not keep_segment(0.1, -0.3, 2.9)  # repetitive loop
+    assert not keep_segment(0.8, -0.3, 1.5)

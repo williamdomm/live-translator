@@ -11,6 +11,7 @@ from __future__ import annotations
 
 import logging
 from collections.abc import Callable, Mapping, Sequence
+from dataclasses import replace
 from typing import Protocol
 
 from livetrans.adapters.media.subtitles import Cue
@@ -19,6 +20,12 @@ from livetrans.domain.ports import Translator
 from livetrans.domain.types import Lang, Segment
 
 log = logging.getLogger(__name__)
+
+
+def _drifted(source: str, translation: str) -> bool:
+    """A translation far longer than a short source line (counted in characters, so CJK works too)."""
+    src = len("".join(source.split()))
+    return src <= 15 and len("".join(translation.split())) > max(25, src * 4)
 
 
 class BatchTermExtractor(Protocol):
@@ -89,6 +96,10 @@ async def translate_cues(
         pack = ctx.begin(seg, upcoming)
         parts = [p async for p in translator.translate(seg, target, pack)]
         seg.translation = "".join(parts).strip()
+        if upcoming and _drifted(c.text, seg.translation):
+            # a very short line sometimes gets the NEXT line translated instead: retry without the future
+            parts = [p async for p in translator.translate(seg, target, replace(pack, upcoming=()))]
+            seg.translation = "".join(parts).strip()
         ctx.commit(seg)
         result.append(Cue(c.start, c.end, c.text, seg.translation, c.speaker))
         if on_line:

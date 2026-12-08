@@ -99,7 +99,7 @@ def _memory(opts: LiveOptions, profile: Profile, stack: ExitStack) -> MemoryWork
     try:
         llm = LlamaMemory(_server(profile.memory_llm, opts, stack).base_url)
     except ModelNotAvailableError as exc:  # optional helper: translate without it
-        log.warning("glossary/summary model unavailable, continuing without it: %s", exc)
+        log.info("optional glossary/summary model not on disk (%s); translating without it", exc)
         return None
     return MemoryWorker(llm, llm)
 

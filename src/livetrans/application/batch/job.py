@@ -289,6 +289,9 @@ async def run_video(
     t0 = time.perf_counter()
 
     cues = job.source_cues()
+    release = getattr(engines, "release_transcriber", None)
+    if release:  # never hold Whisper and the translation model in memory at the same time
+        release()
     if not cues:
         raise MediaError(f"{plan.video.name}: no dialogue found")
     src_lang = plan.source_lang or detect_lang(" ".join(c.text for c in cues[:60]))

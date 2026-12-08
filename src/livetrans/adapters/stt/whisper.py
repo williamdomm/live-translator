@@ -11,6 +11,20 @@ from typing import Any
 from livetrans.domain.ports import FloatArray, TimedText
 
 NO_SPEECH_MAX = 0.6  # drop segments Whisper itself thinks are not speech (music, effects)
+# Whisper's own fallback thresholds: below this average log-probability or above this compression ratio
+# a segment is usually invented text over music / effects ("Star Wars", "Thanks for watching").
+AVG_LOGPROB_MIN = -1.0
+COMPRESSION_MAX = 2.4
+
+
+def keep_segment(no_speech_prob: float, avg_logprob: float, compression_ratio: float) -> bool:
+    return (
+        no_speech_prob < NO_SPEECH_MAX
+        and avg_logprob > AVG_LOGPROB_MIN
+        and compression_ratio < COMPRESSION_MAX
+    )
+
+
 SAMPLE_RATE = 16_000
 
 
@@ -46,6 +60,19 @@ class MlxWhisper:
         )
         return result
 
+    def release(self) -> None:
+        """Free the weights: mlx-whisper caches the model in a module-level holder."""
+        import gc
+        import importlib
+
+        import mlx.core as mx
+
+        holder = importlib.import_module("mlx_whisper.transcribe").ModelHolder
+        holder.model = None
+        holder.model_path = None
+        gc.collect()
+        mx.clear_cache()
+
     def transcribe_array(self, audio: FloatArray, language: str | None) -> tuple[str, str | None]:
         r = self._run(audio, language)
         return r.get("text", "").strip(), r.get("language")
@@ -58,7 +85,10 @@ class MlxWhisper:
         segs = [
             (float(s["start"]), float(s["end"]), s["text"].strip())
             for s in r.get("segments", [])
-            if s.get("text", "").strip() and s.get("no_speech_prob", 0) < NO_SPEECH_MAX
+            if s.get("text", "").strip()
+            and keep_segment(
+                s.get("no_speech_prob", 0), s.get("avg_logprob", 0), s.get("compression_ratio", 1)
+            )
         ]
         return segs, r.get("language")
 
@@ -67,7 +97,13 @@ class FasterWhisper:
     def __init__(self, repo: str, *, device: str = "cpu", compute_type: str = "int8") -> None:
         from faster_whisper import WhisperModel
 
-        self.model = WhisperModel(repo, device=device, compute_type=compute_type)
+        self.model: Any = WhisperModel(repo, device=device, compute_type=compute_type)
+
+    def release(self) -> None:
+        import gc
+
+        self.model = None
+        gc.collect()
 
     def _segments(self, audio: str | FloatArray, language: str | None, vad: bool) -> tuple[list[Any], Any]:
         segments, info = self.model.transcribe(
@@ -89,7 +125,7 @@ class FasterWhisper:
             [
                 (float(s.start), float(s.end), s.text.strip())
                 for s in segs
-                if s.text.strip() and s.no_speech_prob < NO_SPEECH_MAX
+                if s.text.strip() and keep_segment(s.no_speech_prob, s.avg_logprob, s.compression_ratio)
             ],
             info.language,
         )

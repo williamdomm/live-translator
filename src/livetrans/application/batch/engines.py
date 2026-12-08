@@ -73,7 +73,7 @@ class Engines:
                 try:
                     self._memory = LlamaMemory(self._server(self.profile.memory_llm).base_url)
                 except ModelNotAvailableError as exc:  # optional helper: translate without it
-                    log.warning("glossary/summary model unavailable, continuing without it: %s", exc)
+                    log.info("optional glossary/summary model not on disk (%s); translating without it", exc)
         return self._memory
 
     def transcriber(self) -> Any:
@@ -88,6 +88,13 @@ class Engines:
                 )
             self._stt = stt
         return self._stt
+
+    def release_transcriber(self) -> None:
+        """Free speech recognition before translation: on a 16 GB Mac, Whisper turbo (~3 GB while
+        running) plus Hy-MT3-7B (~5.5 GB) plus a browser is enough to run out of memory."""
+        if self._stt is not None and hasattr(self._stt, "release"):
+            self._stt.release()
+        self._stt = None
 
     def synth(self, target: Lang) -> Any:
         check_speech_supported(target)
