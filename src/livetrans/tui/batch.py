@@ -31,7 +31,7 @@ from textual.widgets import (
 
 from livetrans.application.batch.discover import VIDEO_EXT, find_videos
 from livetrans.application.batch.engines import Engines
-from livetrans.application.batch.job import BatchOptions, Plan, plan_video, run_video
+from livetrans.application.batch.job import BatchOptions, Plan, clashing_names, plan_video, run_video
 from livetrans.config.settings import get_settings, save_preferences
 from livetrans.domain.types import Lang, Style
 from livetrans.errors import LivetransError
@@ -121,6 +121,15 @@ class BatchScreen(Screen[None]):
                     yield Checkbox(_("Detect scene cuts"), value=False, id="scenes")
                     yield Checkbox(_("Allow model downloads"), value=False, id="download")
                     yield Checkbox(_("Start over"), value=False, id="force")
+                with Horizontal(classes="row", id="out-row"):
+                    saved = get_settings().batch_out_dir
+                    yield Label(_("Save to"))
+                    yield Input(
+                        value=str(saved) if saved else "",
+                        placeholder=_("Next to each video — or paste a folder"),
+                        id="out-dir",
+                    )
+                    yield Button(_("Use folder on the left"), id="out-here")
                 with Horizontal(classes="buttons"):
                     yield Button(_("Show plan"), id="plan")
                     yield Button(_("▶ Start"), id="run", variant="success")
@@ -180,7 +189,25 @@ class BatchScreen(Screen[None]):
         self.query_one("#queue", SelectionList).clear_options()
         self.query_one("#plans", DataTable).clear()
 
+    @on(Button.Pressed, "#out-here")
+    def _out_here(self) -> None:
+        self.query_one("#out-dir", Input).value = str(self._current_dir)
+
     # ---------------------------------------------------------------- options
+    def _out_dir(self) -> Path | None:
+        """The chosen results folder, None for next to each video; ValueError says why it cannot be used."""
+        raw = self.query_one("#out-dir", Input).value.strip().strip("'\"")
+        if not raw:
+            return None
+        path = Path(raw).expanduser()
+        if not path.is_absolute():
+            raise ValueError(_("Enter the full path of the results folder"))
+        if path.exists() and not path.is_dir():
+            raise ValueError(_("The results location is a file, not a folder"))
+        if not path.exists() and not Path(path.anchor).exists():
+            raise ValueError(_("The drive of the results folder is not available"))
+        return path
+
     def options(self) -> BatchOptions | None:
         outputs = {
             k
@@ -194,11 +221,19 @@ class BatchScreen(Screen[None]):
         if "speech" in outputs and target is not Lang.VI:
             self.notify(_("Voice-over is only available in Vietnamese for now"), severity="error")
             return None
+        try:
+            out_dir = self._out_dir()
+        except ValueError as exc:
+            self.notify(str(exc), severity="error")
+            return None
         source = str(self.query_one("#source", Select).value)
         style = Style(str(self.query_one("#style", Select).value))
         if style is not get_settings().style:
             save_preferences(style=style.value)  # remembered for next time
+        if out_dir != get_settings().batch_out_dir:
+            save_preferences(batch_out_dir=out_dir)
         return BatchOptions(
+            out_dir=out_dir,
             style=style,
             to=frozenset(outputs),
             target=target,
@@ -221,6 +256,14 @@ class BatchScreen(Screen[None]):
             return
         if not videos:
             self.notify(_("No video selected"), severity="warning")
+            return
+        if opts.out_dir and (clashes := clashing_names(videos)):
+            self.notify(
+                _("Videos with the same name cannot share one results folder: {names}").format(
+                    names=", ".join(clashes)
+                ),
+                severity="error",
+            )
             return
         self._make_plans(videos, opts, run_after=False)
 
@@ -274,6 +317,14 @@ class BatchScreen(Screen[None]):
             return
         if not videos:
             self.notify(_("No video selected"), severity="warning")
+            return
+        if opts.out_dir and (clashes := clashing_names(videos)):
+            self.notify(
+                _("Videos with the same name cannot share one results folder: {names}").format(
+                    names=", ".join(clashes)
+                ),
+                severity="error",
+            )
             return
         self._make_plans(videos, opts, run_after=True)
 

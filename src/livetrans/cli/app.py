@@ -107,6 +107,20 @@ def live(
 
 
 # ------------------------------------------------------------------------------ batch
+def _results_folder(out: Path | None, videos: list[Path]) -> Path | None:
+    """--out, else the folder saved in the app, else None (next to each video)."""
+    from livetrans.application.batch.job import clashing_names
+
+    out = out or get_settings().batch_out_dir
+    if out and (clashes := clashing_names(videos)):
+        raise LivetransError(
+            _("Videos with the same name cannot share one results folder: {names}").format(
+                names=", ".join(clashes)
+            )
+        )
+    return out
+
+
 @app.command()
 def batch(
     inputs: Annotated[list[Path], typer.Argument(help="Video files and/or folders.")],
@@ -115,7 +129,10 @@ def batch(
     source: Annotated[str | None, typer.Option(help="Source language (default: detect).")] = None,
     select: Annotated[str | None, typer.Option(help="Which videos from the list, e.g. 1,3-5.")] = None,
     pick: Annotated[bool, typer.Option(help="Choose videos interactively.")] = False,
-    out: Annotated[Path | None, typer.Option(help="Output folder (default: next to each video).")] = None,
+    out: Annotated[
+        Path | None,
+        typer.Option(help="Results folder (default: the one saved in the app, else next to each video)."),
+    ] = None,
     profile: Annotated[str | None, typer.Option(help="Hardware profile (default by OS).")] = None,
     glossary: Annotated[Path | None, typer.Option(help='JSON {"source term": "translation"}.')] = None,
     bilingual: Annotated[bool, typer.Option(help="Original line under the translation.")] = False,
@@ -152,6 +169,7 @@ def batch(
         idx = parse_selection(spec or "all", len(videos))
     except ValueError as exc:
         raise typer.BadParameter(str(exc)) from exc
+    out = _results_folder(out, [videos[i] for i in idx])
     opts = BatchOptions(
         to=outputs,
         target=tgt,
@@ -169,6 +187,8 @@ def batch(
         + _("Profile [bold]{profile}[/] · into {lang} · style {style} · outputs: {outputs}").format(
             profile=prof.name, lang=tgt.value, style=style.value, outputs=", ".join(sorted(outputs))
         )
+        + "\n"
+        + (_("Results go to {folder}").format(folder=out) if out else _("Results go next to each video"))
         + "\n"
     )
     plans, total = [], 0.0
@@ -215,13 +235,27 @@ def config(
         str | None, typer.Option("--ui-language", help="Language of the app: en or vi.")
     ] = None,
     style: Annotated[Style | None, typer.Option(help="Default translation style. " + STYLE_HELP)] = None,
+    batch_out: Annotated[
+        str | None,
+        typer.Option(help='Folder for batch results; "" = next to each video again.'),
+    ] = None,
 ) -> None:
     """Show or change saved preferences (the UI changes them too)."""
     if ui_language is not None and ui_language not in LANGUAGES:
         raise typer.BadParameter(f"use one of: {', '.join(LANGUAGES)}")
-    changes = {k: v for k, v in {"ui_language": ui_language, "style": style}.items() if v is not None}
+    changes: dict[str, object] = {
+        k: v for k, v in {"ui_language": ui_language, "style": style}.items() if v is not None
+    }
+    if batch_out is not None:
+        folder = Path(batch_out).expanduser().resolve() if batch_out.strip() else None
+        if folder and folder.exists() and not folder.is_dir():
+            raise typer.BadParameter(f"{folder} is a file, not a folder")
+        changes["batch_out_dir"] = folder
     s = save_preferences(**changes) if changes else get_settings()
-    console.print(f"ui_language = {s.ui_language}\nstyle = {s.style.value}")
+    console.print(
+        f"ui_language = {s.ui_language}\nstyle = {s.style.value}\n"
+        f"batch_out = {s.batch_out_dir or '(next to each video)'}"
+    )
 
 
 # ------------------------------------------------------------------------- inspection

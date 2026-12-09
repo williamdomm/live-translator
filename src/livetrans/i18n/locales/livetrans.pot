@@ -109,6 +109,9 @@ msgstr ""
 msgid "Drag around the video's subtitles · Esc to cancel"
 msgstr ""
 
+msgid "Enter the full path of the results folder"
+msgstr ""
+
 msgid "Estimate"
 msgstr ""
 
@@ -145,6 +148,9 @@ msgid ""
 " Settings → Privacy & Security). The 'on-screen subtitles' source asks "
 "you to drag a box around the subtitles. DRM-protected films usually "
 "capture as a black screen."
+msgstr ""
+
+msgid "Next to each video — or paste a folder"
 msgstr ""
 
 msgid "No video file or folder there"
@@ -191,8 +197,18 @@ msgstr ""
 msgid "Refresh"
 msgstr ""
 
+msgid "Results go next to each video"
+msgstr ""
+
+#, python-brace-format
+msgid "Results go to {folder}"
+msgstr ""
+
 #, python-brace-format
 msgid "Rough total: ~{m:.0f} min for {n} videos."
+msgstr ""
+
+msgid "Save to"
 msgstr ""
 
 msgid "Show original line"
@@ -228,6 +244,12 @@ msgstr ""
 msgid "Task"
 msgstr ""
 
+msgid "The drive of the results folder is not available"
+msgstr ""
+
+msgid "The results location is a file, not a folder"
+msgstr ""
+
 msgid ""
 "Translate films on your own machine · Vietnamese · English · Japanese · "
 "Chinese"
@@ -245,7 +267,14 @@ msgstr ""
 msgid "Uncensored: keep the swearing"
 msgstr ""
 
+msgid "Use folder on the left"
+msgstr ""
+
 msgid "Video already in the list"
+msgstr ""
+
+#, python-brace-format
+msgid "Videos with the same name cannot share one results folder: {names}"
 msgstr ""
 
 msgid "Voice-over"

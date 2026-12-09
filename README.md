@@ -65,6 +65,10 @@ uv run livetrans batch ~/Movies --to text,speech --target vi --pick --download
   Đã có phụ đề đích thì dùng lại. Dịch có ngữ cảnh hai chiều (câu trước + 3 câu sau), ghép câu bị cắt đôi,
   `--scene-detect` để reset ngữ cảnh đúng chỗ chuyển cảnh. Dừng giữa chừng rồi chạy lại: tiếp tục từ chỗ dừng.
 - Thuyết minh hiện chỉ có tiếng Việt; phụ đề có cả 4 ngôn ngữ.
+- **Nơi lưu kết quả**: mặc định cạnh mỗi video (`phim.vi.srt`, `phim.vi.mkv` = bản sao phim kèm track
+  tiếng Việt, và thư mục làm việc `phim.livetrans/`). Chọn thư mục khác ở ô "Save results to" trên màn
+  hình batch (app nhớ cho lần sau), `--out <thư mục>` khi chạy lệnh, hoặc
+  `uv run livetrans config --batch-out <thư mục>` (`--batch-out ""` để quay lại cạnh video).
 - **Văn phong**: `--style natural` (mặc định) · `uncensored` (phóng khoáng, giữ nguyên chửi thề và cảm xúc)
   · `clean` (lịch sự, làm nhẹ từ tục). Xem [docs/style.md](docs/style.md).
 - **Ngôn ngữ của app**: tiếng Anh (mặc định) hoặc tiếng Việt. Đổi ở màn hình chính (phím `g`) hoặc

@@ -303,6 +303,18 @@ class _Job:
         return voice
 
 
+def clashing_names(videos: list[Path]) -> list[str]:
+    """Video names that would overwrite each other when results go to one shared folder."""
+    seen: dict[str, Path] = {}
+    clashes: list[str] = []
+    for v in videos:
+        key = v.stem.casefold()  # Windows and macOS file names ignore case
+        if key in seen and seen[key] != v and v.stem not in clashes:
+            clashes.append(v.stem)
+        seen.setdefault(key, v)
+    return clashes
+
+
 async def run_video(
     plan: Plan, opts: BatchOptions, engines: Any, log: Log = print, step: Step | None = None
 ) -> dict[str, Path]:

@@ -62,6 +62,58 @@ async def test_batch_screen_adds_videos_and_validates_options(tmp_path):
         await pilot.pause()
         opts = screen.options()
         assert opts is not None and opts.to == frozenset({"speech"})
+        assert opts.out_dir is None  # next to each video by default
+
+
+async def test_batch_screen_results_folder_is_checked_and_remembered(tmp_path):
+    from livetrans.config.settings import get_settings
+
+    (tmp_path / "a" / "film.mkv").parent.mkdir()
+    (tmp_path / "a" / "film.mkv").write_text("x", encoding="utf-8")
+    (tmp_path / "b" / "Film.mp4").parent.mkdir()
+    (tmp_path / "b" / "Film.mp4").write_text("x", encoding="utf-8")
+    (tmp_path / "note.txt").write_text("x", encoding="utf-8")
+    app = LivetransApp(PROFILES["mac-m1"])
+    async with app.run_test(size=SIZE) as pilot:
+        await pilot.press("b")
+        await pilot.pause()
+        screen = app.screen
+        field = screen.query_one("#out-dir", Input)
+        assert field.value == ""
+
+        field.value = "relative/folder"
+        assert screen.options() is None
+        field.value = str(tmp_path / "note.txt")
+        assert screen.options() is None
+
+        screen._current_dir = tmp_path / "done"  # not created yet: made when the run starts
+        screen.query_one("#out-here").press()
+        await pilot.pause()
+        assert field.value == str(tmp_path / "done")
+        opts = screen.options()
+        assert opts is not None and opts.out_dir == tmp_path / "done"
+        assert get_settings().batch_out_dir == tmp_path / "done"
+
+        # two "film" videos would overwrite each other's results in one folder
+        screen._add([tmp_path / "a" / "film.mkv", tmp_path / "b" / "Film.mp4"])
+        await pilot.pause()
+        screen.action_plan()
+        await pilot.pause()
+        assert screen.query_one("#plans", DataTable).row_count == 0
+
+        field.value = ""
+        opts = screen.options()
+        assert opts is not None and opts.out_dir is None
+        assert get_settings().batch_out_dir is None
+
+    app = LivetransApp(PROFILES["mac-m1"])
+    async with app.run_test(size=SIZE) as pilot:
+        from livetrans.config.settings import save_preferences
+
+        save_preferences(batch_out_dir=tmp_path / "done")
+        await pilot.press("b")
+        await pilot.pause()
+        assert app.screen.query_one("#out-dir", Input).value == str(tmp_path / "done")
 
 
 def test_live_command_line():

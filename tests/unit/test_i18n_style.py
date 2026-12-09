@@ -61,6 +61,8 @@ def test_preferences_are_saved_and_env_still_wins(tmp_path, monkeypatch):
         monkeypatch.setenv("LIVETRANS_UI_LANGUAGE", "en")
         s.get_settings.cache_clear()
         assert s.get_settings().ui_language == "en" and s.get_settings().style is Style.UNCENSORED
+        assert s.save_preferences(batch_out_dir=tmp_path / "out").batch_out_dir == tmp_path / "out"
+        assert s.save_preferences(batch_out_dir=None).batch_out_dir is None  # back to the default
         with pytest.raises(ValueError, match="not a saved preference"):
             s.save_preferences(models_dir="/tmp")
         with pytest.raises(ValueError, match="ui_language"):
@@ -124,3 +126,17 @@ def test_small_model_prompt_leaves_out_the_next_lines():
     ctx = ContextPack(upcoming=("You piece of shit, you lied to me.",))
     assert "Next lines" in hymt_messages("Shut up!", Lang.VI, ctx)[0]["content"]
     assert "Next lines" not in hymt_lite_messages("Shut up!", Lang.VI, ctx)[0]["content"]
+
+
+def test_config_command_saves_and_clears_the_results_folder(tmp_path):
+    from typer.testing import CliRunner
+
+    from livetrans.cli.app import app
+    from livetrans.config.settings import get_settings
+
+    runner = CliRunner()
+    assert runner.invoke(app, ["config", "--batch-out", str(tmp_path)]).exit_code == 0
+    assert get_settings().batch_out_dir == tmp_path.resolve()
+    result = runner.invoke(app, ["config", "--batch-out", ""])
+    assert result.exit_code == 0 and "next to each video" in result.output
+    assert get_settings().batch_out_dir is None

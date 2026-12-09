@@ -54,8 +54,11 @@ Screen {
 }
 
 /* ----------------------------------------------------------------- batch */
+/* The options panel always has room for its Start button. Heights below are fixed, not fr: on a short
+   terminal the screen scrolls, and fr sizes would then grow with the scrolled area. */
 #batch-top {
     height: 1fr;
+    min-height: 24;
 }
 
 #browser {
@@ -72,7 +75,7 @@ Screen {
 
 #queue {
     height: 1fr;
-    min-height: 5;
+    min-height: 3;
 }
 
 .row {
@@ -97,7 +100,7 @@ Screen {
 }
 
 #plans {
-    height: 8;
+    height: 6;
     border: round $secondary;
 }
 
@@ -113,6 +116,10 @@ Screen {
 #log, #live-log, #models-log {
     height: 10;
     border: round $secondary;
+}
+
+#log {
+    height: 7;
 }
 
 /* ------------------------------------------------------------------ live */
@@ -146,4 +153,17 @@ Screen {
 
 #ui-language-row {
     margin-bottom: 1;
+}
+
+#out-row Label {
+    width: auto;
+    padding: 1 1 0 0;
+}
+
+#out-row Input {
+    width: 1fr;
+}
+
+#out-row Button {
+    width: auto;
 }

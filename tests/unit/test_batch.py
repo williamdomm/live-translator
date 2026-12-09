@@ -3,7 +3,7 @@ import pytest
 from livetrans.adapters.media import ffmpeg as media
 from livetrans.adapters.media.subtitles import Cue, parse_subtitles, read_subtitles, write_srt
 from livetrans.application.batch.discover import find_videos, parse_selection, sidecar_subtitles
-from livetrans.application.batch.job import BatchOptions, plan_video, run_video
+from livetrans.application.batch.job import BatchOptions, clashing_names, plan_video, run_video
 from livetrans.application.batch.translate import merge_cues, translate_cues
 from livetrans.config.profiles import PROFILES
 from livetrans.domain.text import detect_lang
@@ -315,3 +315,10 @@ def test_engines_keep_one_heavy_model_group_in_memory(tmp_path):
     released.clear()
     eng.release_all()
     assert released == []  # nothing left to free
+
+
+def test_videos_that_would_share_results_are_found(tmp_path):
+    a, b, c = tmp_path / "s1" / "Ep1.mkv", tmp_path / "s2" / "ep1.mp4", tmp_path / "s1" / "Ep2.mkv"
+    assert clashing_names([a, c]) == []
+    assert clashing_names([a, a]) == []  # the same file twice is not a clash
+    assert clashing_names([a, b, c]) == ["ep1"]

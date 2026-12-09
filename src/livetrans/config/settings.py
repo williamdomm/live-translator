@@ -23,7 +23,7 @@ from pydantic_settings import (
 from livetrans.domain.types import Style
 
 UiLanguage = Literal["en", "vi"]
-SAVED_KEYS = ("ui_language", "style")  # what the user can change from the app
+SAVED_KEYS = ("ui_language", "style", "batch_out_dir")  # what the user can change from the app
 
 
 def prefs_file() -> Path:
@@ -42,6 +42,9 @@ class Settings(BaseSettings):
     log_level: str = "INFO"
     ui_language: UiLanguage = Field(default="en", description="Language of the app itself.")
     style: Style = Field(default=Style.NATURAL, description="Register of the translations.")
+    batch_out_dir: Path | None = Field(
+        default=None, description="Where batch results go; None = next to each video."
+    )
 
     @classmethod
     def settings_customise_sources(
@@ -62,14 +65,21 @@ def get_settings() -> Settings:
 
 
 def save_preferences(**changes: Any) -> Settings:
-    """Persist user-changeable settings (ui_language, style) and return the reloaded settings."""
+    """Persist user-changeable settings (see SAVED_KEYS) and return the reloaded settings.
+
+    A value of None removes the saved preference, so the default applies again.
+    """
     unknown = set(changes) - set(SAVED_KEYS)
     if unknown:
         raise ValueError(f"not a saved preference: {', '.join(sorted(unknown))}")
     Settings.model_validate({**get_settings().model_dump(), **changes})  # reject bad values first
     path = prefs_file()
     current = json.loads(path.read_text(encoding="utf-8")) if path.exists() else {}
-    current.update({k: str(v) for k, v in changes.items()})
+    for key, value in changes.items():
+        if value is None:
+            current.pop(key, None)
+        else:
+            current[key] = str(value)
     path.parent.mkdir(parents=True, exist_ok=True)
     path.write_text(json.dumps(current, indent=2, ensure_ascii=False), encoding="utf-8")
     get_settings.cache_clear()

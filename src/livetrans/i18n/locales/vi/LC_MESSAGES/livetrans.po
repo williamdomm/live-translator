@@ -6,7 +6,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: livetrans 0.1\n"
 "Report-Msgid-Bugs-To: https://github.com/williamdomm/live-translator/issues\n"
-"POT-Creation-Date: 2026-12-09 14:32+0700\n"
+"POT-Creation-Date: 2026-12-09 17:24+0700\n"
 "PO-Revision-Date: 2026-12-09 14:20+0700\n"
 "Last-Translator: livetrans contributors\n"
 "Language: vi\n"
@@ -129,6 +129,9 @@ msgstr "Đang tải [b]{name}[/b] (~{size} MB)…"
 msgid "Drag around the video's subtitles · Esc to cancel"
 msgstr "Kéo chuột quanh vùng phụ đề của video · Esc để huỷ"
 
+msgid "Enter the full path of the results folder"
+msgstr "Hãy nhập đường dẫn đầy đủ của thư mục lưu kết quả"
+
 msgid "Estimate"
 msgstr "Ước tính"
 
@@ -167,6 +170,9 @@ msgid ""
 msgstr ""
 "Cần quyền [b]Screen Recording[/b] cho terminal này (macOS: System Settings → Privacy & Security). Nguồn "
 "'phụ đề trên màn hình' sẽ hỏi bạn kéo chọn vùng phụ đề. Phim có DRM thường chụp ra màn hình đen."
+
+msgid "Next to each video — or paste a folder"
+msgstr "Cạnh mỗi video — hoặc dán đường dẫn thư mục"
 
 msgid "No video file or folder there"
 msgstr "Không thấy file video hoặc thư mục đó"
@@ -208,9 +214,19 @@ msgstr "Sẵn sàng"
 msgid "Refresh"
 msgstr "Làm mới"
 
+msgid "Results go next to each video"
+msgstr "Kết quả lưu cạnh mỗi video"
+
+#, python-brace-format
+msgid "Results go to {folder}"
+msgstr "Kết quả lưu vào {folder}"
+
 #, python-brace-format
 msgid "Rough total: ~{m:.0f} min for {n} videos."
 msgstr "Tổng ước tính thô: ~{m:.0f} phút cho {n} video."
+
+msgid "Save to"
+msgstr "Lưu vào"
 
 msgid "Show original line"
 msgstr "Hiện câu gốc"
@@ -245,6 +261,12 @@ msgstr "Âm thanh hệ thống (cả tai nghe)"
 msgid "Task"
 msgstr "Việc"
 
+msgid "The drive of the results folder is not available"
+msgstr "Không thấy ổ đĩa của thư mục lưu kết quả"
+
+msgid "The results location is a file, not a folder"
+msgstr "Chỗ lưu kết quả là một file, không phải thư mục"
+
 msgid "Translate films on your own machine · Vietnamese · English · Japanese · Chinese"
 msgstr "Dịch phim ngay trên máy · Việt · Anh · Nhật · Trung"
 
@@ -260,8 +282,15 @@ msgstr "Đang dịch"
 msgid "Uncensored: keep the swearing"
 msgstr "Phóng khoáng: giữ nguyên chửi thề"
 
+msgid "Use folder on the left"
+msgstr "Dùng thư mục bên trái"
+
 msgid "Video already in the list"
 msgstr "Video đã có trong danh sách"
+
+#, python-brace-format
+msgid "Videos with the same name cannot share one results folder: {names}"
+msgstr "Các video trùng tên không thể lưu chung một thư mục: {names}"
 
 msgid "Voice-over"
 msgstr "Thuyết minh"
