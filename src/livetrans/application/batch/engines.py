@@ -58,9 +58,13 @@ class Engines:
     def translator(self) -> Any:
         if self._translator is None:
             from livetrans.adapters.llm.translator import LlamaTranslator
+            from livetrans.application.llm_servers import translation_server
 
             c = CANDIDATES[self.profile.mt]
-            self._translator = LlamaTranslator(self._server(c.name).base_url, c.prompt)
+            server = self._stack.enter_context(
+                translation_server(self.profile, self.allow_download, self.log_dir)
+            )
+            self._translator = LlamaTranslator(server.base_url, c.prompt)
         return self._translator
 
     def memory(self) -> Any:

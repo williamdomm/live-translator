@@ -100,7 +100,17 @@ async def mt_rows(
     return rows
 
 
-def run_mt(name: str, data: Path, out: Path, allow_download: bool, use_context: bool = True) -> Path:
+def run_mt(
+    name: str,
+    data: Path,
+    out: Path,
+    allow_download: bool,
+    use_context: bool = True,
+    *,
+    draft: str | None = None,
+    speculation: str | None = None,
+) -> Path:
+    """`draft` / `speculation`: measure speculative decoding (same output quality, fewer slow steps)."""
     from livetrans.adapters.llm.server import LlamaServer
     from livetrans.adapters.llm.translator import LlamaTranslator
 
@@ -108,8 +118,12 @@ def run_mt(name: str, data: Path, out: Path, allow_download: bool, use_context: 
     path = resolve(c, allow_download)
     lines = load_jsonl(data)
     stem = f"mt__{name}" + ("" if use_context else "__noctx")
+    stem += f"__draft-{draft}" if draft else (f"__spec-{speculation}" if speculation else "")
+    draft_path = resolve(CANDIDATES[draft], allow_download) if draft else None
     out.mkdir(parents=True, exist_ok=True)
-    with LlamaServer(path, log_path=out / f"{stem}.server.log") as srv:
+    with LlamaServer(
+        path, log_path=out / f"{stem}.server.log", draft_model_path=draft_path, speculation=speculation
+    ) as srv:
         tr = LlamaTranslator(srv.base_url, c.prompt)
 
         async def warm_then_measure() -> list[dict]:
@@ -121,6 +135,8 @@ def run_mt(name: str, data: Path, out: Path, allow_download: bool, use_context: 
             "stage": "mt",
             "candidate": name,
             "context": use_context,
+            "draft": draft,
+            "speculation": speculation,
             "load_s": srv.load_s,
             "server_rss_mb": hw.rss_mb(srv.pid),
         }

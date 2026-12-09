@@ -50,7 +50,13 @@ class LlamaServer:
         binary: str | None = None,
         log_path: Path | None = None,
         startup_timeout_s: float = 600,
+        draft_model_path: str | None = None,
+        draft_max: int = 8,
+        speculation: str | None = None,
     ) -> None:
+        """`draft_model_path`: a small model of the same family (shared tokenizer) proposes tokens the
+        main model verifies in one pass -> same output, fewer slow steps (speculative decoding).
+        `speculation`: a draft-free method instead, e.g. "ngram-cache" (reuses n-grams from the prompt)."""
         exe = shutil.which(binary or get_settings().llama_server)
         if exe is None:
             raise ToolMissingError(f"`llama-server` not found. {INSTALL_HINT}")
@@ -76,6 +82,20 @@ class LlamaServer:
             "--cache-reuse",
             "256",
         ]
+        if draft_model_path:
+            # recent llama.cpp builds default to --spec-type none: the draft model is loaded but unused
+            self._cmd += [
+                "-md",
+                draft_model_path,
+                "-ngld",
+                str(n_gpu_layers),
+                "--spec-type",
+                "draft-simple",
+                "--spec-draft-n-max",
+                str(draft_max),
+            ]
+        elif speculation:
+            self._cmd += ["--spec-type", speculation]
         self._log_path = log_path
         self._timeout = startup_timeout_s
         self._proc: subprocess.Popen[bytes] | None = None

@@ -299,6 +299,12 @@ class ContextManager:
             tuple(self._lines), self.glossary, self.summary, self._address_note(), tuple(upcoming)
         )
 
+    def peek(self) -> ContextPack:
+        """The current context without registering a line (for drafts of unfinished sentences)."""
+        if not self.max_lines:
+            return ContextPack(glossary=self.glossary)
+        return ContextPack(tuple(self._lines), self.glossary, self.summary, self._address_note())
+
     def commit(self, seg: Segment) -> None:
         """Call once `seg.translation` is final."""
         if not seg.translation or not self.max_lines:

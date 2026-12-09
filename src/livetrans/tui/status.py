@@ -34,6 +34,7 @@ def is_downloaded(c: Candidate, cached: set[str]) -> bool:
 
 def profile_models(profile: Profile) -> set[str]:
     names = {profile.stt, profile.batch_stt, profile.mt, *profile.tts.values()}
+    names |= {n for n in (profile.live_mt, profile.live_draft_mt, profile.spec_draft_mt) if n}
     if profile.memory_llm:
         names.add(profile.memory_llm)
     return names

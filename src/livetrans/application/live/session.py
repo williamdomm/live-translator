@@ -18,7 +18,7 @@ from livetrans.adapters.llm.translator import LlamaTranslator
 from livetrans.application.live.echo import EchoGate
 from livetrans.application.live.pipeline import Pipeline
 from livetrans.config.catalog import CANDIDATES, resolve
-from livetrans.config.profiles import Profile
+from livetrans.config.profiles import Profile, live_model
 from livetrans.domain.context import ContextManager, MemoryWorker, SentenceMerger
 from livetrans.domain.types import Lang
 from livetrans.errors import ModelNotAvailableError, UnsupportedError
@@ -72,15 +72,49 @@ def _screen_source(opts: LiveOptions, profile: Profile) -> Any | None:
     )
 
 
-def _audio_source(opts: LiveOptions, profile: Profile, gate: EchoGate) -> tuple[Any, Any]:
-    from livetrans.adapters.capture.factory import system_audio
+def make_segmenter(
+    profile: Profile,
+    allow_download: bool,
+    source_lang: Lang | None,
+    gate: EchoGate | None,
+    partials: bool = True,
+) -> Any:
+    """VAD + Whisper; partial transcripts while speaking when the profile enables them."""
     from livetrans.adapters.stt.factory import load as load_stt
     from livetrans.adapters.vad.silero import SileroVad
     from livetrans.application.live.segmenter import VadSegmenter
 
     stt_c = CANDIDATES[profile.stt]
-    stt = load_stt(stt_c, resolve(stt_c, opts.allow_download))
-    return system_audio(), VadSegmenter(SileroVad(), stt, language=opts.source_lang, gate=gate)
+    stt = load_stt(stt_c, resolve(stt_c, allow_download))
+    return VadSegmenter(
+        SileroVad(),
+        stt,
+        language=source_lang,
+        gate=gate,
+        partial_every_s=profile.live_partials_s if partials else None,
+    )
+
+
+def make_translators(
+    profile: Profile, allow_download: bool, log_dir: Path, stack: ExitStack, drafts: bool = True
+) -> tuple[LlamaTranslator, LlamaTranslator | None]:
+    """Final translator (speculative decoding when the profile has a draft model) and the fast
+    translator for drafts of unfinished sentences (its own small server on the Mac; the main 1.8B
+    server on Windows)."""
+    from livetrans.application.llm_servers import draft_server, translation_server
+
+    mt = CANDIDATES[live_model(profile)]
+    main = stack.enter_context(translation_server(profile, allow_download, log_dir, live=True))
+    translator = LlamaTranslator(main.base_url, mt.prompt)
+    if not drafts or profile.live_partials_s is None:
+        return translator, None
+    server = draft_server(profile, allow_download, log_dir)
+    if server is None:
+        return translator, translator
+    assert profile.live_draft_mt is not None
+    return translator, LlamaTranslator(
+        stack.enter_context(server).base_url, CANDIDATES[profile.live_draft_mt].prompt
+    )
 
 
 def _server(name: str, opts: LiveOptions, stack: ExitStack) -> LlamaServer:
@@ -126,10 +160,14 @@ async def _build(opts: LiveOptions, profile: Profile, stack: ExitStack) -> None:
             log.info("no region selected; stopping")
             return
     else:
-        audio_source, segmenter = _audio_source(opts, profile, gate)
+        from livetrans.adapters.capture.factory import system_audio
 
-    mt = CANDIDATES[profile.mt]
-    translator = LlamaTranslator(_server(mt.name, opts, stack).base_url, mt.prompt)
+        audio_source = system_audio()
+        segmenter = make_segmenter(profile, opts.allow_download, opts.source_lang, gate)
+
+    translator, draft = make_translators(
+        profile, opts.allow_download, opts.log_dir, stack, drafts=text_source is None
+    )
     text_sinks: list[Any] = []
     if "text" in opts.outputs:
         from livetrans.adapters.overlay.window import OverlaySink, SubtitleOverlay
@@ -148,6 +186,7 @@ async def _build(opts: LiveOptions, profile: Profile, stack: ExitStack) -> None:
         context=ContextManager(opts.target, min_lines=lo, max_lines=hi, summary_every=profile.summary_every),
         merger=SentenceMerger(),
         memory=_memory(opts, profile, stack),
+        draft_translator=draft,
     )
     log.info(
         "live: %s -> %s (%s); Ctrl+C to stop", opts.source, opts.target.value, ", ".join(sorted(opts.outputs))

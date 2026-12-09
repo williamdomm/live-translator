@@ -26,6 +26,11 @@ class Profile(BaseModel):
     tts_precision: str | None = None  # VieNeu "int8" needs a CPU with VNNI
     ocr: str = "rapidocr"  # apple-vision | rapidocr
     context_lines: tuple[int, int] = (8, 16)  # block window: grow to max, then drop to min
+    live_mt: str | None = None  # live mode translation model (default: mt); a lighter one keeps up better
+    live_draft_mt: str | None = None  # live: fast model for drafts of unfinished sentences (None: live model)
+    spec_draft_mt: str | None = None  # speculative decoding draft; must share the main model's tokenizer
+    mt_speculation: str | None = None  # draft-free speculation (llama.cpp --spec-type) when no spec draft
+    live_partials_s: float | None = None  # live: transcribe + draft-translate while speaking (None = off)
     memory_llm: str | None = None  # general LLM for glossary + scene summaries
     summary_every: int = 0  # lines between scene summaries (0 = off)
     alternatives: dict[str, list[str]] = {}  # benchmarked against
@@ -41,6 +46,14 @@ PROFILES: dict[str, Profile] = {
         stt="whisper-turbo-mlx",
         batch_stt="whisper-turbo-mlx",
         mt="hymt3-7b-q4",  # M1 8 GB: hymt3-1.8b-q4
+        # Speculative decoding measured useless here: Hy-MT3-1.8B and -7B have different tokenizers
+        # (llama.cpp refuses the pair) and n-gram speculation was slower (docs/latency.md).
+        # Live on an M1 (bench live, Tears of Steel): Whisper turbo + Hy-MT3-7B share one GPU and fell
+        # behind (final line 30 s+ late); Hy-MT3-1.8B keeps up: 4.3 s p50 after the line ends.
+        # Drafts while speaking cost an extra Whisper pass each (~1.4 s GPU) and made it worse (5.7 s),
+        # so they stay off here; enable live_partials_s on faster hardware.
+        live_mt="hymt3-1.8b-q4",
+        live_draft_mt="hymt3-1.8b-q4",
         tts={"vi": "vieneu-v3-turbo"},
         tts_precision="int8",
         ocr="apple-vision",
@@ -56,6 +69,7 @@ PROFILES: dict[str, Profile] = {
         stt="whisper-small-ct2",  # live on a 2-core CPU; Cohere Nano GGUF once wired
         batch_stt="whisper-turbo-ct2",  # offline: accuracy over speed
         mt="hymt3-1.8b-q4",  # llama-server, full offload to the 940MX; short prompt
+        live_partials_s=None,  # drafts while speaking measured slower even on the M1; CPU-only here
         tts={"vi": "vieneu-v3-turbo"},
         tts_precision=None,  # 7th-gen Intel next to a 940MX has no VNNI -> fp32
         ocr="rapidocr",
@@ -66,6 +80,10 @@ PROFILES: dict[str, Profile] = {
         est_tts_rtf=0.5,
     ),
 }
+
+
+def live_model(profile: Profile) -> str:
+    return profile.live_mt or profile.mt
 
 
 def detect_profile() -> str:

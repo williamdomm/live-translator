@@ -86,7 +86,12 @@ class OverlaySink:
         self.show_source = show_source
 
     async def show(self, seg: Segment) -> None:
-        text = seg.translation or ""
+        if seg.translation is None:  # original text, translation on its way: dim italic preview
+            self.window.set_text(
+                f"<i style='color:#9a9a9a'>{html.escape(seg.text)}</i>", final=False, rich=True
+            )
+            return
+        text = seg.translation
         if self.show_source and seg.is_final:
             escaped = html.escape(text).replace("\n", "<br>")
             self.window.set_text(

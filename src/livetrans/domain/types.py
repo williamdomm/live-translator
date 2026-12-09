@@ -45,6 +45,7 @@ class Segment:
     duration_s: float | None = None  # spoken/visible duration, used to fit TTS length
     speaker: str | None = None  # diarization label (STT) or None when unknown
     parts: tuple[int, ...] = ()  # ids of the fragments merged into this segment
+    draft: bool = False  # a fast draft translation of a sentence still being spoken
     marks: dict[str, float] = field(default_factory=dict)
 
     def mark(self, stage: str) -> None:

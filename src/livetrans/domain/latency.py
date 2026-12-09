@@ -8,7 +8,7 @@ from collections import defaultdict
 from livetrans.domain.types import Segment
 
 # Ordered stage names; a segment may skip some (e.g. no `ocr` in audio mode).
-STAGES = ("source", "stt", "ocr", "mt_first_token", "mt_done", "shown", "spoken")
+STAGES = ("source", "preview", "draft", "stt", "ocr", "mt_first_token", "mt_done", "shown", "spoken")
 
 
 class LatencyTracker:

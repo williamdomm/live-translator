@@ -247,6 +247,8 @@ def bench_mt(
     models: str,
     data: Path = BENCH_DATA / "mt_dialogue.jsonl",
     no_context: bool = False,
+    draft: Annotated[str | None, typer.Option(help="Speculative decoding with this draft model.")] = None,
+    speculation: Annotated[str | None, typer.Option(help="Draft-free llama.cpp --spec-type.")] = None,
     out: Path | None = None,
     download: bool = False,
 ) -> None:
@@ -255,7 +257,9 @@ def bench_mt(
 
     dest = _bench_out(out)
     for name in _names(models, "mt"):
-        runners.run_mt(name, data, dest, download, use_context=not no_context)
+        runners.run_mt(
+            name, data, dest, download, use_context=not no_context, draft=draft, speculation=speculation
+        )
     console.print(report.write_report(dest).read_text(encoding="utf-8"))
 
 
@@ -320,6 +324,62 @@ def bench_profile(name: str, download: bool = False, out: Path | None = None) ->
     console.print(report.write_report(dest).read_text(encoding="utf-8"))
     if failed:
         console.print("[red]failed:[/] " + "; ".join(failed))
+
+
+@bench_app.command("live")
+def bench_live(
+    media: Annotated[
+        Path, typer.Argument(help="Video or audio file played in real time as the 'system audio'.")
+    ],
+    seconds: Annotated[float | None, typer.Option(help="Only the first N seconds.")] = 120,
+    target: str = "vi",
+    partials: Annotated[bool, typer.Option(help="Drafts while speaking (off = previous behaviour).")] = True,
+    profile: Annotated[str | None, typer.Option(help="Hardware profile (default by OS).")] = None,
+    live_mt: Annotated[str | None, typer.Option(help="Override the live translation model.")] = None,
+    download: bool = False,
+) -> None:
+    """Live-mode latency on a recording: when does each sentence appear, and how long after speech?"""
+    import tempfile
+
+    from livetrans.application.bench.live_bench import run_live_bench, summarize
+
+    prof = get_profile(profile)
+    if live_mt:
+        prof = prof.model_copy(update={"live_mt": live_mt})
+    with tempfile.TemporaryDirectory() as tmp:
+        audio = media
+        if media.suffix.lower() not in (".wav", ".flac"):
+            from livetrans.adapters.media.ffmpeg import extract_audio
+
+            audio = Path(tmp) / "audio.wav"
+            extract_audio(media, audio)
+        lines = asyncio.run(
+            run_live_bench(
+                audio,
+                prof,
+                target=Lang(target),
+                allow_download=download,
+                log_dir=get_settings().models_dir.parent / "logs",
+                seconds=seconds,
+                partials=partials,
+            )
+        )
+    table = Table("#", "nói (s)", "chữ đầu", "bản dịch đầu", "bản cuối sau khi nói xong", "câu", box=None)
+    for x in lines:
+        if x.final is None:
+            continue
+        first = min(v for v in (x.preview, x.draft, x.final) if v is not None) - x.speech_start
+        first_vi = min(v for v in (x.draft, x.final_streaming, x.final) if v is not None) - x.speech_start
+        table.add_row(
+            str(x.id),
+            f"{x.speech_end - x.speech_start:.1f}",
+            f"{first:.1f}s",
+            f"{first_vi:.1f}s",
+            f"{x.final - x.speech_end:.1f}s",
+            f"{x.text[:40]} → {x.translation[:40]}",
+        )
+    console.print(table)
+    console.print_json(data=summarize(lines))
 
 
 @bench_app.command("report")

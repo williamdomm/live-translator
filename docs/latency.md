@@ -18,6 +18,30 @@ llama.cpp build 12977 (Metal), Hy-MT3-7B Q4_K_M, 48 câu thoại mẫu (`bench/d
 Hệ quả: với 7B trên M1 thường, một dòng dịch xong sau ~2,8 s — ổn cho batch và TTT, chậm cho STT live.
 Hy-MT3-1.8B (sinh nhanh hơn ~4 lần) là ứng viên cho live nếu chấp nhận chất lượng thấp hơn; cần đo.
 
+## Chế độ live đo thật trên M1 (09/12/2026)
+
+`livetrans bench live` phát 150 s đầu của Tears of Steel theo thời gian thực qua đúng pipeline live
+(Silero VAD → Whisper turbo MLX → dịch → overlay), mốc thời gian theo thời điểm âm thanh phát ra.
+
+| Cấu hình | Bản dịch cuối sau khi nói xong p50 / max |
+|---|---|
+| Hy-MT3-7B (+ bản nháp 1.8B) | 32,5 / 66 s — tụt lại: Whisper và 7B tranh nhau một GPU |
+| Hy-MT3-1.8B + bản nháp khi đang nói | 5,7 / 15,2 s |
+| **Hy-MT3-1.8B, không bản nháp (mặc định live)** | **4,3 / 7,4 s** |
+
+Phát hiện khi đo:
+- Whisper turbo luôn xử lý khung 30 s: **~1,4 s mỗi câu dù câu chỉ 1–2 s**; chạy cùng lúc với model dịch thì
+  cả hai chậm (dịch 0,75 → 5,2 s, Whisper 1,4 → 2,6 s).
+- Hy-MT3-1.8B: chữ đầu 0,19 s, đủ câu 0,59 s (7B: 0,78 / 2,64 s) nhưng dịch kém hơn rõ (xưng hô chung chung,
+  vài lỗi nghĩa) → batch vẫn dùng 7B.
+- Speculative decoding không dùng được: 1.8B và 7B khác tokenizer (llama.cpp từ chối); n-gram speculation
+  chậm hơn (2,69 / 2,92 s so với 2,64 s).
+- Bản nháp khi đang nói không giúp với thoại phim ngắn (trung vị 1,3 s): câu đã xong trước khi có bản nháp.
+- Gộp các câu đang chờ dịch thành một lượt (catch-up) kéo p50 từ 12,9 xuống 7,1 s với 7B.
+
+Nút thắt còn lại cho live: thời gian nhận dạng giọng nói (Whisper 30 s window). Hướng tiếp: model nhận dạng
+streaming (không đệm 30 s) cho live.
+
 # Ngân sách độ trễ (ước tính ban đầu)
 
 Số liệu dưới đây là ước tính kỹ thuật dựa trên tốc độ điển hình của từng model trên phần cứng mục tiêu,

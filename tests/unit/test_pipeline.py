@@ -7,7 +7,7 @@ from livetrans.testing.fakes import ConsoleSink, FakeTranslator, ScriptedSubtitl
 async def test_subtitle_to_text_translates_caches_and_measures():
     sink = ConsoleSink()
     mt = FakeTranslator()
-    pipe = Pipeline(mt, Lang.VI, text_sinks=[sink])
+    pipe = Pipeline(mt, Lang.VI, text_sinks=[sink], catch_up=False)
 
     await pipe.run_subtitles(ScriptedSubtitles(["hello there", "bye", "hello there"], interval_s=0))
 
@@ -20,7 +20,7 @@ async def test_subtitle_to_text_translates_caches_and_measures():
 async def test_context_block_window_keeps_prefix_stable():
     mt = FakeTranslator()
     ctx = ContextManager(Lang.VI, min_lines=2, max_lines=4)
-    pipe = Pipeline(mt, Lang.VI, text_sinks=[ConsoleSink()], context=ctx)
+    pipe = Pipeline(mt, Lang.VI, text_sinks=[ConsoleSink()], context=ctx, catch_up=False)
     await pipe.run_subtitles(ScriptedSubtitles([f"line {i}" for i in range(7)], interval_s=0))
     sizes = [len(c.lines) for c in mt.contexts]
     assert sizes == [0, 1, 2, 3, 4, 2, 3]  # grows to 4, then drops to 2 in one step
