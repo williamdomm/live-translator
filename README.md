@@ -195,6 +195,7 @@ has not yet been measured on its target hardware; [docs/windows.md](docs/windows
 | [Memory](docs/memory.md) | Memory measurements and optimizations |
 | [Translation styles](docs/style.md) | How styles work, with sample output |
 | [Windows setup](docs/windows.md) | llama.cpp builds, drivers and expected speed on a 940MX |
+| [Building the Windows installer](docs/build-windows.md) | Step-by-step build and verification on Windows |
 | [Benchmarks](bench/README.md) | Comparing candidate models on your own machine |
 | [Contributing](CONTRIBUTING.md) | Development setup, conventions and UI translations |
 
