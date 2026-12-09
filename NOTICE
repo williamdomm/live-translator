@@ -1,0 +1,6 @@
+livetrans
+Copyright 2026 williamdomm
+
+This product is licensed under the Apache License, Version 2.0 (see LICENSE).
+Model weights downloaded at runtime are not part of this product and are
+distributed under their own licenses (run `livetrans models` to list them).

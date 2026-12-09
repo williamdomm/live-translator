@@ -3,6 +3,7 @@
 [![CI](https://github.com/williamdomm/live-translator/actions/workflows/ci.yml/badge.svg)](https://github.com/williamdomm/live-translator/actions/workflows/ci.yml)
 ![Python 3.12+](https://img.shields.io/badge/python-3.12%2B-blue)
 ![Platforms](https://img.shields.io/badge/platform-macOS%20%7C%20Windows-lightgrey)
+[![License: Apache-2.0](https://img.shields.io/badge/license-Apache--2.0-green)](LICENSE)
 
 **Offline movie translation for macOS and Windows.** livetrans translates films between Vietnamese, English,
 Japanese and Chinese, either live while a video plays or for whole video files, and produces subtitles and
@@ -193,3 +194,8 @@ has not yet been measured on its target hardware; [docs/windows.md](docs/windows
 
 Contributions are welcome. See [CONTRIBUTING.md](CONTRIBUTING.md) for the development setup, architecture
 rules and the workflow for UI translations.
+
+## License
+
+livetrans is licensed under the [Apache License 2.0](LICENSE). Model weights are downloaded separately and are
+distributed under their own licenses; run `livetrans models` to list them.
