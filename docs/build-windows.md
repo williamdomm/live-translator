@@ -127,7 +127,8 @@ Commit fixes to the packaging code (`packaging/`, `src/`, `pyproject.toml`, `uv.
 
 | Symptom | Likely cause and fix |
 |---|---|
-| `ISCC.exe` not found | Install Inno Setup 6, or add its folder to `PATH` |
+| `ISCC.exe` not found | Install Inno Setup 6, or add its folder to `PATH`. A non-elevated `winget` install puts it in `%LOCALAPPDATA%\Programs\Inno Setup 6\`, which the build also checks |
+| PyInstaller dies with exit code `3221225477`, or `torch` fails with `WinError 126` on `shm.dll` | The Visual C++ runtime is too old for torch and onnxruntime (they need 14.40 or newer): `winget upgrade Microsoft.VCRedist.2015+.x64` |
 | `llama-server.exe` exits immediately or lists no devices | No Vulkan driver: update the GPU driver. To use another llama.cpp build (for example CUDA 12), set `LIVETRANS_LLAMA_SERVER` to its `llama-server.exe` |
 | `ModuleNotFoundError` in the frozen app | Add the package to `packages` in `livetrans.spec` and rebuild |
 | The antivirus quarantines files in `build\` | Add an exclusion for the checkout folder while building |

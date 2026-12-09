@@ -140,7 +140,12 @@ def macos_dmg(app: Path) -> Path:
 
 
 def windows_installer(frozen: Path) -> Path:
-    iscc = shutil.which("iscc") or r"C:\Program Files (x86)\Inno Setup 6\ISCC.exe"
+    # winget installs Inno Setup per user (LOCALAPPDATA) unless run elevated; check both install locations
+    candidates = [
+        Path(os.environ.get("LOCALAPPDATA", "")) / "Programs" / "Inno Setup 6" / "ISCC.exe",
+        Path(r"C:\Program Files (x86)\Inno Setup 6\ISCC.exe"),
+    ]
+    iscc = shutil.which("iscc") or next((str(p) for p in candidates if p.is_file()), str(candidates[-1]))
     DIST.mkdir(exist_ok=True)
     run(
         iscc, f"/DAppVersion={version()}", f"/DSourceDir={frozen}", f"/DOutputDir={DIST}",
