@@ -79,6 +79,7 @@ uv run livetrans batch ~/Movies --to text,speech --target vi --pick --download
 - [x] Benchmark model; CI (ruff, mypy, pytest trên macOS + Windows)
 - [x] Giao diện terminal (Textual): dịch video, dịch trực tiếp, quản lý model; tiếng Anh / tiếng Việt
 - [x] Văn phong dịch: tự nhiên / phóng khoáng (giữ chửi thề) / lịch sự
+- [x] Tối ưu RAM: batch đỉnh 4,96 → 3,28 GB, live 3,42 → 2,98 GB ([docs/memory.md](docs/memory.md))
 - [x] Chạy thật trên M1: Hy-MT3-7B, Whisper turbo, VieNeu (số đo trong docs/latency.md)
 - [ ] Chạy thật trên 940MX; chạy thật chế độ live
 - [ ] Thuyết minh Anh/Nhật/Trung; Cohere Nano GGUF; extension trình duyệt cho phim có DRM

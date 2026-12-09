@@ -276,8 +276,6 @@ class _Job:
         return srt
 
     def voice_over(self, translated: list[Cue]) -> Path:
-        import soundfile as sf
-
         from livetrans.application.batch.dub import build_dub
 
         voice = self.work / f"voiceover.{self.target.value}.m4a"
@@ -286,15 +284,15 @@ class _Job:
             return voice
         synth = self.engines.synth(self.target)
         self.log(_("  generating the voice-over…"))
-        track, stats = build_dub(
+        dub_wav = self.work / f"dub.{self.target.value}.wav"
+        stats = build_dub(
             translated,
             synth,
             self.plan.info.duration,
             media.time_stretch,
+            dub_wav,
             on_line=lambda i, n: self._step("voice-over", i, n),
         )
-        dub_wav = self.work / f"dub.{self.target.value}.wav"
-        sf.write(dub_wav, track, synth.sample_rate)
         media.mix_voice_over(self.plan.video, dub_wav, voice)
         self.log(
             _(

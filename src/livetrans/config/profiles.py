@@ -32,6 +32,10 @@ class Profile(BaseModel):
     mt_speculation: str | None = None  # draft-free speculation (llama.cpp --spec-type) when no spec draft
     live_partials_s: float | None = None  # live: transcribe + draft-translate while speaking (None = off)
     memory_llm: str | None = None  # general LLM for glossary + scene summaries
+    # llama-server memory: the KV cache is reserved for the whole context up front (Hy-MT3-7B: 128 KB per
+    # token in f16, so 8192 tokens held 1.07 GB while the longest prompt measured was 517 tokens).
+    llm_ctx: int = 4096
+    kv_cache_type: str | None = None  # e.g. "q8_0": half the KV memory; needs flash attention
     summary_every: int = 0  # lines between scene summaries (0 = off)
     alternatives: dict[str, list[str]] = {}  # benchmarked against
     # rough speeds for batch time estimates
@@ -54,6 +58,7 @@ PROFILES: dict[str, Profile] = {
         # (4.4 s p50 / 14.5 s max after a line ends even with Cohere STT); Hy-MT3-1.8B keeps up.
         # With Cohere STT, drafts while speaking pay off: first translation 1.9 s after speech starts
         # (3.5 s without), final 1.4 s after it ends.
+        kv_cache_type="q8_0",  # Metal flash attention: measured same output, half the KV memory
         live_partials_s=0.8,
         live_mt="hymt3-1.8b-q4",
         live_draft_mt="hymt3-1.8b-q4",

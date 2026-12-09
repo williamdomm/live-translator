@@ -131,8 +131,9 @@ async def test_translate_cues_lookahead_resume_and_scene_cut():
     assert mt2.calls == 1 and again[3].translation == "[vi] d"
 
 
-def test_build_dub_fits_lines_without_ffmpeg():
+def test_build_dub_fits_lines_without_ffmpeg(tmp_path):
     np = pytest.importorskip("numpy")
+    sf = pytest.importorskip("soundfile")
     from livetrans.application.batch.dub import build_dub
 
     class Synth:
@@ -153,11 +154,32 @@ def test_build_dub_fits_lines_without_ffmpeg():
         Cue(2, 2.2, "-", ""),
         Cue(2.5, 3, "z", "c"),
     ]
-    track, stats = build_dub(cues, Synth(), 5.0, stretch, max_speed=1.35)
+    out = tmp_path / "dub.wav"
+    stats = build_dub(cues, Synth(), 5.0, stretch, out, max_speed=1.35, subtype="FLOAT")
+    track, sr = sf.read(out, dtype="float32")
+    assert sr == 100
     # line 2 needs 2.0 s but has 1.42 s before line 4 -> capped at x1.35 -> 1.48 s
     assert stats.lines == 3 and stats.sped_up == 1 and calls == [1.35]
     assert track[0] == 0.5 and len(track) == 550
     assert track[250] == 0 and track[256] == 0.5  # line 4 waits for line 2 to finish (+gap)
+
+
+def test_build_dub_turns_down_only_the_line_that_clips(tmp_path):
+    np = pytest.importorskip("numpy")
+    sf = pytest.importorskip("soundfile")
+    from livetrans.application.batch.dub import build_dub
+
+    class Synth:
+        sample_rate = 100
+
+        def synthesize(self, text):
+            return np.full(50, 2.0 if text == "loud" else 0.5, np.float32), None
+
+    cues = [Cue(0, 1, "a", "loud"), Cue(2, 3, "b", "soft")]
+    out = tmp_path / "dub.wav"
+    build_dub(cues, Synth(), 4.0, lambda a, sr, f: a, out, subtype="FLOAT")
+    track, _ = sf.read(out, dtype="float32")
+    assert len(track) == 450 and abs(track[10] - 0.99) < 1e-6 and track[210] == 0.5
 
 
 class FakeEngines:
@@ -257,3 +279,34 @@ def test_whisper_segment_filter():
     assert not keep_segment(0.1, -1.4, 1.5)  # low confidence: typical music hallucination
     assert not keep_segment(0.1, -0.3, 2.9)  # repetitive loop
     assert not keep_segment(0.8, -0.3, 1.5)
+
+
+def test_engines_keep_one_heavy_model_group_in_memory(tmp_path):
+    from livetrans.application.batch.engines import Engines
+
+    released = []
+
+    class Model:
+        def __init__(self, name):
+            self.name = name
+
+        def release(self):
+            released.append(self.name)
+
+    class Server:  # stands in for a llama-server process
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *exc):
+            released.append("llama-server")
+
+    eng = Engines(PROFILES["mac-m1"], allow_download=False, log_dir=tmp_path)
+    eng._stt, eng._synth = Model("whisper"), Model("vieneu")
+    eng._translator = eng._llm_stack.enter_context(Server())
+    eng._only("tts")
+    assert released == ["whisper", "llama-server"] and eng._synth is not None
+    eng._only("stt")
+    assert released[-1] == "vieneu" and eng._synth is None
+    released.clear()
+    eng.release_all()
+    assert released == []  # nothing left to free

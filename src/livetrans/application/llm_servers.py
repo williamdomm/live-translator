@@ -24,7 +24,7 @@ def _optional(name: str | None, allow_download: bool) -> str | None:
 
 
 def translation_server(
-    profile: Profile, allow_download: bool, log_dir: Path, ctx: int = 8192, *, live: bool = False
+    profile: Profile, allow_download: bool, log_dir: Path, *, live: bool = False
 ) -> LlamaServer:
     """The translation model (`live_mt` in live mode), with speculative decoding when the profile names
     a different, smaller draft model of the same family."""
@@ -33,7 +33,8 @@ def translation_server(
     draft = _optional(profile.spec_draft_mt, allow_download) if profile.spec_draft_mt != main.name else None
     return LlamaServer(
         resolve(main, allow_download),
-        ctx=ctx,
+        ctx=profile.llm_ctx,
+        kv_cache_type=profile.kv_cache_type,
         log_path=log_dir / f"llama-{main.name}.log",
         draft_model_path=draft,
         speculation=None if draft else profile.mt_speculation,
@@ -50,4 +51,9 @@ def draft_server(profile: Profile, allow_download: bool, log_dir: Path) -> Llama
     if path is None:
         return None
     log_dir.mkdir(parents=True, exist_ok=True)
-    return LlamaServer(path, ctx=4096, log_path=log_dir / f"llama-draft-{profile.live_draft_mt}.log")
+    return LlamaServer(
+        path,
+        ctx=min(2048, profile.llm_ctx),  # drafts carry no context
+        kv_cache_type=profile.kv_cache_type,
+        log_path=log_dir / f"llama-draft-{profile.live_draft_mt}.log",
+    )

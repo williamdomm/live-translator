@@ -25,6 +25,15 @@ def check_speech_supported(target: Lang) -> None:
 
 
 class Engines:
+    """The heavy models of a batch run, loaded when a step first needs them.
+
+    Only one group is in memory at a time: speech recognition, translation (with the optional glossary
+    LLM), or voice-over. Asking for one frees the others, so a multi-video run never holds Whisper or
+    VieNeu next to the translation model (measured on an M1: Whisper 2.5 GB, VieNeu up to 3.7 GB while
+    speaking, Hy-MT3-7B's server 1.2 GB on top of its memory-mapped weights). Reloading costs seconds;
+    the weights stay in the OS file cache.
+    """
+
     def __init__(
         self, profile: Profile, allow_download: bool, log_dir: Path, style: Style = Style.NATURAL
     ) -> None:
@@ -32,7 +41,7 @@ class Engines:
         self.style = style
         self.allow_download = allow_download
         self.log_dir = log_dir
-        self._stack = ExitStack()
+        self._llm_stack = ExitStack()  # llama-server processes of the translation group
         self._translator: Any = None
         self._memory: Any = None
         self._memory_tried = False
@@ -45,26 +54,66 @@ class Engines:
     def __exit__(
         self, exc_type: type[BaseException] | None, exc: BaseException | None, tb: TracebackType | None
     ) -> None:
-        self._stack.close()
+        self.release_all()
 
+    # ------------------------------------------------------------------ lifetimes
+    def release_transcriber(self) -> None:
+        if self._stt is not None and hasattr(self._stt, "release"):
+            self._stt.release()
+        if self._stt is not None:
+            self._stt = None
+            _collect()
+
+    def release_translator(self) -> None:
+        if self._translator is not None or self._memory is not None:
+            self._llm_stack.close()  # stops the llama-server processes
+            self._llm_stack = ExitStack()
+            self._translator = self._memory = None
+            self._memory_tried = False
+
+    def release_synth(self) -> None:
+        if self._synth is not None:
+            if hasattr(self._synth, "release"):
+                self._synth.release()
+            self._synth = None
+            _collect()
+
+    def release_all(self) -> None:
+        self.release_transcriber()
+        self.release_translator()
+        self.release_synth()
+
+    def _only(self, group: str) -> None:
+        if group != "stt":
+            self.release_transcriber()
+        if group != "mt":
+            self.release_translator()
+        if group != "tts":
+            self.release_synth()
+
+    # ------------------------------------------------------------------ models
     def _server(self, name: str) -> Any:
         from livetrans.adapters.llm.server import LlamaServer
 
         c = CANDIDATES[name]
         self.log_dir.mkdir(parents=True, exist_ok=True)
-        return self._stack.enter_context(
+        return self._llm_stack.enter_context(
             LlamaServer(
-                resolve(c, self.allow_download), ctx=8192, log_path=self.log_dir / f"llama-{name}.log"
+                resolve(c, self.allow_download),
+                ctx=self.profile.llm_ctx,
+                kv_cache_type=self.profile.kv_cache_type,
+                log_path=self.log_dir / f"llama-{name}.log",
             )
         )
 
     def translator(self) -> Any:
+        self._only("mt")
         if self._translator is None:
             from livetrans.adapters.llm.translator import LlamaTranslator
             from livetrans.application.llm_servers import translation_server
 
             c = CANDIDATES[self.profile.mt]
-            server = self._stack.enter_context(
+            server = self._llm_stack.enter_context(
                 translation_server(self.profile, self.allow_download, self.log_dir)
             )
             self._translator = LlamaTranslator(server.base_url, c.prompt, style=self.style)
@@ -72,6 +121,7 @@ class Engines:
 
     def memory(self) -> Any:
         """General LLM for the glossary pass; None on profiles without room for it."""
+        self._only("mt")
         if not self._memory_tried:
             self._memory_tried = True
             if self.profile.memory_llm:
@@ -84,6 +134,7 @@ class Engines:
         return self._memory
 
     def transcriber(self) -> Any:
+        self._only("stt")
         if self._stt is None:
             from livetrans.adapters.stt.factory import load
 
@@ -96,18 +147,19 @@ class Engines:
             self._stt = stt
         return self._stt
 
-    def release_transcriber(self) -> None:
-        """Free speech recognition before translation: on a 16 GB Mac, Whisper turbo (~3 GB while
-        running) plus Hy-MT3-7B (~5.5 GB) plus a browser is enough to run out of memory."""
-        if self._stt is not None and hasattr(self._stt, "release"):
-            self._stt.release()
-        self._stt = None
-
     def synth(self, target: Lang) -> Any:
         check_speech_supported(target)
+        self._only("tts")
         if self._synth is None:
             from livetrans.adapters.tts.vieneu import VieneuSynth
 
             resolve(CANDIDATES[self.profile.tts["vi"]], self.allow_download)
             self._synth = VieneuSynth(precision=self.profile.tts_precision)
         return self._synth
+
+
+def _collect() -> None:
+    """Return freed model memory to the OS now rather than at some later collection."""
+    import gc
+
+    gc.collect()

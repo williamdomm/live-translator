@@ -123,11 +123,16 @@ def make_translators(
     )
 
 
-def _server(name: str, opts: LiveOptions, stack: ExitStack) -> LlamaServer:
+def _server(name: str, opts: LiveOptions, profile: Profile, stack: ExitStack) -> LlamaServer:
     c = CANDIDATES[name]
     opts.log_dir.mkdir(parents=True, exist_ok=True)
     return stack.enter_context(
-        LlamaServer(resolve(c, opts.allow_download), log_path=opts.log_dir / f"llama-{c.name}.log")
+        LlamaServer(
+            resolve(c, opts.allow_download),
+            ctx=profile.llm_ctx,
+            kv_cache_type=profile.kv_cache_type,
+            log_path=opts.log_dir / f"llama-{c.name}.log",
+        )
     )
 
 
@@ -137,7 +142,7 @@ def _memory(opts: LiveOptions, profile: Profile, stack: ExitStack) -> MemoryWork
     from livetrans.adapters.llm.memory import LlamaMemory
 
     try:
-        llm = LlamaMemory(_server(profile.memory_llm, opts, stack).base_url)
+        llm = LlamaMemory(_server(profile.memory_llm, opts, profile, stack).base_url)
     except ModelNotAvailableError as exc:  # optional helper: translate without it
         log.info("optional glossary/summary model not on disk (%s); translating without it", exc)
         return None

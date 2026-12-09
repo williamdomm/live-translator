@@ -53,6 +53,7 @@ class LlamaServer:
         draft_model_path: str | None = None,
         draft_max: int = 8,
         speculation: str | None = None,
+        kv_cache_type: str | None = None,
     ) -> None:
         """`draft_model_path`: a small model of the same family (shared tokenizer) proposes tokens the
         main model verifies in one pass -> same output, fewer slow steps (speculative decoding).
@@ -82,6 +83,8 @@ class LlamaServer:
             "--cache-reuse",
             "256",
         ]
+        if kv_cache_type:  # a quantized V cache requires flash attention
+            self._cmd += ["-fa", "on", "-ctk", kv_cache_type, "-ctv", kv_cache_type]
         if draft_model_path:
             # recent llama.cpp builds default to --spec-type none: the draft model is loaded but unused
             self._cmd += [
