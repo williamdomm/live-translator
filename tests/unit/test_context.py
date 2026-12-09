@@ -116,7 +116,9 @@ async def test_memory_worker_runs_in_background_and_feeds_next_lines():
     ctx = ContextManager(Lang.VI, summary_every=2)
     mt = FakeTranslator()
     lines = ["Hi there.", "Tell Mark I said hi.", "Sure.", "Bye.", "Later."]
-    pipe = Pipeline(mt, Lang.VI, text_sinks=[ConsoleSink()], context=ctx, memory=MemoryWorker(mem, mem))
+    pipe = Pipeline(
+        mt, Lang.VI, text_sinks=[ConsoleSink()], context=ctx, memory=MemoryWorker(mem, mem), catch_up=False
+    )  # per-line behaviour; Windows timers (~15 ms) would otherwise let catch-up merge the lines
     await pipe.run_subtitles(ScriptedSubtitles(lines, interval_s=0.01))
     assert ctx.glossary == {"Mark": "Mark"}
     assert mem.summaries >= 1 and ctx.summary.endswith("lines so far")
