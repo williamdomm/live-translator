@@ -19,17 +19,25 @@ from textual.containers import Horizontal, Vertical
 from textual.screen import Screen
 from textual.widgets import Button, Checkbox, Footer, Header, Label, RichLog, Select
 
+from livetrans.config.settings import get_settings, save_preferences
 from livetrans.domain.types import Lang
-from livetrans.tui.batch import LANG_LABELS
+from livetrans.i18n import _
+from livetrans.tui.labels import LANG_LABELS, style_options
 
-HELP = (
-    "Cần quyền [b]Screen Recording[/b] cho terminal này (macOS: System Settings → Privacy & Security). "
-    "Nguồn 'phụ đề trên màn hình' sẽ hỏi bạn kéo chọn vùng phụ đề. Phim có DRM thường chụp ra màn hình đen."
+HELP = _(
+    "Needs [b]Screen Recording[/b] permission for this terminal (macOS: System Settings → Privacy & "
+    "Security). The 'on-screen subtitles' source asks you to drag a box around the subtitles. "
+    "DRM-protected films usually capture as a black screen."
 )
 
 
 def live_command(
-    source: str, target: str, outputs: list[str], show_source: bool, download: bool
+    source: str,
+    target: str,
+    outputs: list[str],
+    show_source: bool,
+    download: bool,
+    style: str = "natural",
 ) -> list[str]:
     cmd = [
         sys.executable,
@@ -42,6 +50,8 @@ def live_command(
         ",".join(outputs),
         "--target",
         target,
+        "--style",
+        style,
     ]
     if show_source:
         cmd.append("--show-source")
@@ -52,9 +62,9 @@ def live_command(
 
 class LiveScreen(Screen[None]):
     BINDINGS: ClassVar[list[BindingType]] = [
-        Binding("escape", "app.pop_screen", "Quay lại"),
-        Binding("r", "start", "Bắt đầu"),
-        Binding("s", "stop", "Dừng"),
+        Binding("escape", "app.pop_screen", _("Back")),
+        Binding("r", "start", _("Start")),
+        Binding("s", "stop", _("Stop")),
     ]
 
     def __init__(self) -> None:
@@ -64,11 +74,14 @@ class LiveScreen(Screen[None]):
     def compose(self) -> ComposeResult:
         yield Header(show_clock=True)
         with Vertical(id="live-form"):
-            yield Label("Dịch trực tiếp", classes="section-title")
+            yield Label(_("Live translation"), classes="section-title")
             yield Label(HELP, classes="hint")
             with Horizontal(classes="row"):
                 yield Select(
-                    [("Âm thanh hệ thống (cả tai nghe)", "audio"), ("Phụ đề trên màn hình (OCR)", "screen")],
+                    [
+                        (_("System sound (works with headphones)"), "audio"),
+                        (_("On-screen subtitles (OCR)"), "screen"),
+                    ],
                     value="audio",
                     allow_blank=False,
                     id="source",
@@ -76,14 +89,15 @@ class LiveScreen(Screen[None]):
                 yield Select(
                     [(v, k.value) for k, v in LANG_LABELS.items()], value="vi", allow_blank=False, id="target"
                 )
+                yield Select(style_options(), value=get_settings().style.value, allow_blank=False, id="style")
             with Horizontal(classes="row"):
-                yield Checkbox("Phụ đề đè lên video", value=True, id="out-text")
-                yield Checkbox("Thuyết minh", value=False, id="out-speech")
-                yield Checkbox("Hiện câu gốc", value=False, id="show-source")
-                yield Checkbox("Cho phép tải model", value=False, id="download")
+                yield Checkbox(_("Subtitles over the video"), value=True, id="out-text")
+                yield Checkbox(_("Voice-over"), value=False, id="out-speech")
+                yield Checkbox(_("Show original line"), value=False, id="show-source")
+                yield Checkbox(_("Allow model downloads"), value=False, id="download")
             with Horizontal(classes="buttons"):
-                yield Button("▶ Bắt đầu", id="start", variant="success")
-                yield Button("■ Dừng", id="stop", variant="error", disabled=True)
+                yield Button(_("▶ Start"), id="start", variant="success")
+                yield Button(_("■ Stop"), id="stop", variant="error", disabled=True)
         yield RichLog(id="live-log", markup=True, wrap=True)
         yield Footer()
 
@@ -97,11 +111,14 @@ class LiveScreen(Screen[None]):
             if self.query_one(cid, Checkbox).value
         ]
         target = str(self.query_one("#target", Select).value)
+        style = str(self.query_one("#style", Select).value)
+        if style != get_settings().style.value:
+            save_preferences(style=style)  # remembered for next time
         if not outputs:
-            self.notify("Chọn ít nhất một đầu ra", severity="error")
+            self.notify(_("Choose at least one output"), severity="error")
             return
         if "speech" in outputs and target != Lang.VI.value:
-            self.notify("Thuyết minh hiện chỉ có tiếng Việt", severity="error")
+            self.notify(_("Voice-over is only available in Vietnamese for now"), severity="error")
             return
         cmd = live_command(
             str(self.query_one("#source", Select).value),
@@ -109,6 +126,7 @@ class LiveScreen(Screen[None]):
             outputs,
             self.query_one("#show-source", Checkbox).value,
             self.query_one("#download", Checkbox).value,
+            style,
         )
         self._follow(cmd)
 
@@ -126,7 +144,7 @@ class LiveScreen(Screen[None]):
             async for raw in self._proc.stdout:
                 log.write(Text.from_ansi(raw.decode("utf-8", errors="replace").rstrip()))
             code = await self._proc.wait()
-            log.write(Text(f"đã dừng (mã {code})", style="yellow" if code else "green"))
+            log.write(Text(_("stopped (code {code})").format(code=code), style="yellow" if code else "green"))
         finally:
             self._proc = None
             self._toggle(running=False)

@@ -1,0 +1,412 @@
+# Vietnamese translations for livetrans.
+# Copyright (C) 2026 livetrans contributors
+# This file is distributed under the same license as the livetrans project.
+#
+msgid ""
+msgstr ""
+"Project-Id-Version: livetrans 0.1\n"
+"Report-Msgid-Bugs-To: https://github.com/williamdomm/live-translator/issues\n"
+"POT-Creation-Date: 2026-12-09 14:32+0700\n"
+"PO-Revision-Date: 2026-12-09 14:20+0700\n"
+"Last-Translator: livetrans contributors\n"
+"Language: vi\n"
+"Language-Team: Vietnamese\n"
+"Plural-Forms: nplurals=1; plural=0;\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=utf-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+"Generated-By: Babel 2.19.0\n"
+
+#, python-brace-format
+msgid "   source: {src}, language: {lang}"
+msgstr "   nguồn: {src}, ngôn ngữ: {lang}"
+
+#, python-brace-format
+msgid "   ~{lines} lines, rough estimate ~{m:.0f} min of processing"
+msgstr "   ~{lines} câu, ước tính thô ~{m:.0f} phút xử lý"
+
+msgid "  detecting scene cuts…"
+msgstr "  dò chuyển cảnh…"
+
+#, python-brace-format
+msgid "  done in {m:.1f} min"
+msgstr "  xong sau {m:.1f} phút"
+
+msgid "  extracting audio…"
+msgstr "  tách âm thanh…"
+
+msgid "  generating the voice-over…"
+msgstr "  tạo giọng thuyết minh…"
+
+#, python-brace-format
+msgid "  resuming translation at line {i}/{n}"
+msgstr "  tiếp tục dịch từ câu {i}/{n}"
+
+#, python-brace-format
+msgid "  source: reusing {n} existing lines"
+msgstr "  nguồn: dùng lại {n} câu đã có"
+
+msgid "  speech recognition (the slowest step)…"
+msgstr "  nhận dạng giọng nói (lâu nhất ở bước này)…"
+
+#, python-brace-format
+msgid "  translated {done}/{n}  (~{per:.1f} s/line, ~{left:.0f} min left)"
+msgstr "  dịch {done}/{n}  (~{per:.1f} s/câu, còn ~{left:.0f} phút)"
+
+#, python-brace-format
+msgid "  using existing {lang} subtitles ({n} lines)"
+msgstr "  dùng phụ đề {lang} có sẵn ({n} câu)"
+
+msgid "  voice-over: reusing the existing one"
+msgstr "  thuyết minh: dùng lại bản đã có"
+
+#, python-brace-format
+msgid ""
+"  voice-over: {lines} lines, {fast} read faster (up to x{speed:.2f}), {over:.1f} s spilling into the next "
+"line in total"
+msgstr ""
+"  thuyết minh: {lines} câu, {fast} câu phải đọc nhanh hơn (tối đa x{speed:.2f}), lấn sang câu sau tổng "
+"{over:.1f} s"
+
+#, python-brace-format
+msgid "  {n} lines, source language: {lang}"
+msgstr "  {n} câu, ngôn ngữ nguồn: {lang}"
+
+msgid "1 · Choose videos"
+msgstr "1 · Chọn video"
+
+msgid "2 · Queue & options"
+msgstr "2 · Danh sách & tuỳ chọn"
+
+msgid "Add whole folder"
+msgstr "Thêm cả thư mục"
+
+#, python-brace-format
+msgid "Added {n} video"
+msgid_plural "Added {n} videos"
+msgstr[0] "Đã thêm {n} video"
+
+msgid "Allow model downloads"
+msgstr "Cho phép tải model"
+
+msgid "App language"
+msgstr "Ngôn ngữ ứng dụng"
+
+msgid "Back"
+msgstr "Quay lại"
+
+msgid "Bilingual"
+msgstr "Song ngữ"
+
+msgid "Choose at least one output"
+msgstr "Chọn ít nhất một đầu ra"
+
+msgid "Choose at least one output: subtitles or voice-over"
+msgstr "Chọn ít nhất một đầu ra: phụ đề hoặc thuyết minh"
+
+msgid "Choose videos (e.g. 1,3-5 or all)"
+msgstr "Chọn video (vd 1,3-5 hoặc all)"
+
+msgid "Clear list"
+msgstr "Xoá danh sách"
+
+msgid "Click a video to add it, or paste a path and press Enter"
+msgstr "Bấm vào video để thêm, hoặc dán đường dẫn rồi Enter"
+
+msgid "Detect scene cuts"
+msgstr "Dò chuyển cảnh"
+
+msgid "Detect source language"
+msgstr "Tự nhận ngôn ngữ nguồn"
+
+msgid "Download selected model"
+msgstr "Tải model đang chọn"
+
+#, python-brace-format
+msgid "Downloading [b]{name}[/b] (~{size} MB)…"
+msgstr "Đang tải [b]{name}[/b] (~{size} MB)…"
+
+msgid "Drag around the video's subtitles · Esc to cancel"
+msgstr "Kéo chuột quanh vùng phụ đề của video · Esc để huỷ"
+
+msgid "Estimate"
+msgstr "Ước tính"
+
+msgid "Family-friendly: tone it down"
+msgstr "Lịch sự: làm nhẹ từ tục"
+
+msgid "Language"
+msgstr "Ngôn ngữ"
+
+msgid "License"
+msgstr "Giấy phép"
+
+msgid "Lines"
+msgstr "Số câu"
+
+msgid "Live translation"
+msgstr "Dịch trực tiếp"
+
+msgid "Making the voice-over"
+msgstr "Đang tạo thuyết minh"
+
+msgid "Models"
+msgstr "Model"
+
+#, python-brace-format
+msgid "Models · profile {profile} · free disk {free:.1f} GB"
+msgstr "Model · cấu hình {profile} · ổ đĩa trống {free:.1f} GB"
+
+msgid "Natural"
+msgstr "Tự nhiên"
+
+msgid ""
+"Needs [b]Screen Recording[/b] permission for this terminal (macOS: System Settings → Privacy & Security). "
+"The 'on-screen subtitles' source asks you to drag a box around the subtitles. DRM-protected films usually "
+"capture as a black screen."
+msgstr ""
+"Cần quyền [b]Screen Recording[/b] cho terminal này (macOS: System Settings → Privacy & Security). Nguồn "
+"'phụ đề trên màn hình' sẽ hỏi bạn kéo chọn vùng phụ đề. Phim có DRM thường chụp ra màn hình đen."
+
+msgid "No video file or folder there"
+msgstr "Không thấy file video hoặc thư mục đó"
+
+msgid "No video selected"
+msgstr "Chưa chọn video nào"
+
+#, python-brace-format
+msgid "Not enough space: needs ~{need:.1f} GB, {free:.1f} GB free"
+msgstr "Không đủ chỗ: cần ~{need:.1f} GB, còn {free:.1f} GB"
+
+msgid "Notes"
+msgstr "Ghi chú"
+
+msgid "On-screen subtitles (OCR)"
+msgstr "Phụ đề trên màn hình (OCR)"
+
+msgid "Paste a file or folder path…"
+msgstr "Dán đường dẫn file hoặc thư mục…"
+
+#, python-brace-format
+msgid "Plan: {n} videos, rough estimate {time}"
+msgstr "Kế hoạch: {n} video, ước tính thô {time}"
+
+#, python-brace-format
+msgid "Profile [bold]{profile}[/] · into {lang} · style {style} · outputs: {outputs}"
+msgstr "Cấu hình [bold]{profile}[/] · dịch sang {lang} · văn phong {style} · đầu ra: {outputs}"
+
+#, python-brace-format
+msgid "Profile: [b]{profile}[/b] · translating with {model} · free disk {free:.1f} GB"
+msgstr "Cấu hình: [b]{profile}[/b] · dịch bằng {model} · ổ đĩa trống {free:.1f} GB"
+
+msgid "Quit"
+msgstr "Thoát"
+
+msgid "Ready"
+msgstr "Sẵn sàng"
+
+msgid "Refresh"
+msgstr "Làm mới"
+
+#, python-brace-format
+msgid "Rough total: ~{m:.0f} min for {n} videos."
+msgstr "Tổng ước tính thô: ~{m:.0f} phút cho {n} video."
+
+msgid "Show original line"
+msgstr "Hiện câu gốc"
+
+msgid "Show plan"
+msgstr "Xem kế hoạch"
+
+msgid "Source"
+msgstr "Nguồn"
+
+msgid "Start"
+msgstr "Bắt đầu"
+
+msgid "Start over"
+msgstr "Làm lại từ đầu"
+
+msgid "Status"
+msgstr "Trạng thái"
+
+msgid "Stop"
+msgstr "Dừng"
+
+msgid "Subtitles (.srt)"
+msgstr "Phụ đề (.srt)"
+
+msgid "Subtitles over the video"
+msgstr "Phụ đề đè lên video"
+
+msgid "System sound (works with headphones)"
+msgstr "Âm thanh hệ thống (cả tai nghe)"
+
+msgid "Task"
+msgstr "Việc"
+
+msgid "Translate films on your own machine · Vietnamese · English · Japanese · Chinese"
+msgstr "Dịch phim ngay trên máy · Việt · Anh · Nhật · Trung"
+
+msgid "Translate into"
+msgstr "Dịch sang"
+
+msgid "Translate videos"
+msgstr "Dịch video"
+
+msgid "Translating"
+msgstr "Đang dịch"
+
+msgid "Uncensored: keep the swearing"
+msgstr "Phóng khoáng: giữ nguyên chửi thề"
+
+msgid "Video already in the list"
+msgstr "Video đã có trong danh sách"
+
+msgid "Voice-over"
+msgstr "Thuyết minh"
+
+msgid "Voice-over is only available in Vietnamese for now"
+msgstr "Thuyết minh hiện chỉ có tiếng Việt"
+
+msgid "[dim]– not downloaded[/]"
+msgstr "[dim]– chưa tải[/]"
+
+msgid "[green]All done.[/]"
+msgstr "[green]Xong tất cả.[/]"
+
+msgid "[green]✓ downloaded[/]"
+msgstr "[green]✓ đã tải[/]"
+
+#, python-brace-format
+msgid "[red]Could not download {name}:[/] {error}"
+msgstr "[red]Không tải được {name}:[/] {error}"
+
+#, python-brace-format
+msgid "[red]Could not read[/] {name}: {error}"
+msgstr "[red]Không đọc được[/] {name}: {error}"
+
+#, python-brace-format
+msgid "[red]Error:[/] {error}"
+msgstr "[red]Lỗi:[/] {error}"
+
+#, python-brace-format
+msgid "[red]Not finished:[/] {names}"
+msgstr "[red]Không xong:[/] {names}"
+
+#, python-brace-format
+msgid "[red]Unexpected error in {name}:[/] {error}"
+msgstr "[red]Lỗi không mong muốn ở {name}:[/] {error}"
+
+#, python-brace-format
+msgid "[red]Unexpected error:[/] {error}"
+msgstr "[red]Lỗi không mong muốn:[/] {error}"
+
+#, python-brace-format
+msgid "[yellow]Skipped[/] {name}: {error}"
+msgstr "[yellow]Bỏ qua[/] {name}: {error}"
+
+msgid "[yellow]Stopped.[/]"
+msgstr "[yellow]Đã dừng.[/]"
+
+msgid "[yellow]Will stop after the current line — finished work is kept; run again to continue.[/]"
+msgstr "[yellow]Sẽ dừng sau câu đang làm — phần đã xong được giữ lại, chạy lại sẽ làm tiếp.[/]"
+
+msgid "audio"
+msgstr "âm thanh"
+
+msgid "audio → speech recognition"
+msgstr "âm thanh → nhận dạng giọng nói"
+
+msgid "detect"
+msgstr "tự nhận"
+
+msgid "image subtitles in the video (PGS/VobSub) can't be read yet → using the audio"
+msgstr "phụ đề trong video là dạng ảnh (PGS/VobSub), chưa đọc được → dùng âm thanh"
+
+msgid "sidecar subtitles"
+msgstr "phụ đề kèm theo"
+
+#, python-brace-format
+msgid "sidecar subtitles ({name})"
+msgstr "phụ đề kèm theo ({name})"
+
+msgid "source is already in the target language"
+msgstr "nguồn đã cùng ngôn ngữ đích"
+
+#, python-brace-format
+msgid "stopped (code {code})"
+msgstr "đã dừng (mã {code})"
+
+msgid "subtitles in the video"
+msgstr "phụ đề trong video"
+
+#, python-brace-format
+msgid "subtitles in the video (track #{n})"
+msgstr "phụ đề trong video (track #{n})"
+
+msgid "translate films on this machine"
+msgstr "dịch phim ngay trên máy"
+
+#, python-brace-format
+msgid "{lang} subtitles already exist: reusing them instead of translating (add --force to translate again)"
+msgstr "đã có phụ đề {lang}: dùng lại thay vì dịch (thêm --force để dịch lại)"
+
+#, python-brace-format
+msgid "{name}  ({m:.0f} min)"
+msgstr "{name}  ({m:.0f} phút)"
+
+#, python-brace-format
+msgid "~{n:.1f} h"
+msgstr "~{n:.1f} giờ"
+
+#, python-brace-format
+msgid "~{n} min"
+msgstr "~{n} phút"
+
+#, python-brace-format
+msgid "~{n} s"
+msgstr "~{n} giây"
+
+msgid "■ Stop"
+msgstr "■ Dừng"
+
+msgid "▶ Start"
+msgstr "▶ Bắt đầu"
+
+msgid "★ = used by this machine's profile · select a row, then Download"
+msgstr "★ = cấu hình máy này dùng · chọn một dòng rồi bấm Tải"
+
+msgid ""
+"🎧  Live translation\n"
+"\n"
+"What's playing → subtitles\n"
+"over the video / voice-over"
+msgstr ""
+"🎧  Dịch trực tiếp\n"
+"\n"
+"Đang xem → phụ đề đè\n"
+"lên video / thuyết minh"
+
+msgid ""
+"🎬  Translate videos\n"
+"\n"
+"Whole film → .srt subtitles,\n"
+"voice-over, .mkv file"
+msgstr ""
+"🎬  Dịch video\n"
+"\n"
+"Cả phim → phụ đề .srt,\n"
+"thuyết minh, file .mkv"
+
+msgid ""
+"🧠  Models\n"
+"\n"
+"See and download models\n"
+"for this machine"
+msgstr ""
+"🧠  Model\n"
+"\n"
+"Xem, tải model\n"
+"cho máy này"
+

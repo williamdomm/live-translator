@@ -4,12 +4,15 @@ from __future__ import annotations
 
 from typing import ClassVar
 
+from textual import on
 from textual.app import ComposeResult
 from textual.binding import Binding, BindingType
 from textual.containers import Horizontal, Vertical
 from textual.screen import Screen
-from textual.widgets import Button, Footer, Header, Static
+from textual.widgets import Button, Footer, Header, Label, Select, Static
 
+from livetrans.config.settings import get_settings, save_preferences
+from livetrans.i18n import LANGUAGES, _
 from livetrans.tui.status import free_gb
 
 TITLE = r"""
@@ -21,26 +24,38 @@ TITLE = r"""
 """
 
 CARDS = {
-    "batch": "🎬  Dịch video\n\nCả phim → phụ đề .srt,\nthuyết minh, file .mkv",
-    "live": "🎧  Dịch trực tiếp\n\nĐang xem → phụ đề đè\nlên video / thuyết minh",
-    "models": "🧠  Model\n\nXem, tải model\ncho máy này",
+    "batch": _("🎬  Translate videos\n\nWhole film → .srt subtitles,\nvoice-over, .mkv file"),
+    "live": _("🎧  Live translation\n\nWhat's playing → subtitles\nover the video / voice-over"),
+    "models": _("🧠  Models\n\nSee and download models\nfor this machine"),
 }
 
 
 class HomeScreen(Screen[None]):
     BINDINGS: ClassVar[list[BindingType]] = [
-        Binding("b", "open('batch')", "Dịch video"),
-        Binding("l", "open('live')", "Dịch trực tiếp"),
-        Binding("m", "open('models')", "Model"),
-        Binding("q", "app.quit", "Thoát"),
+        Binding("b", "open('batch')", _("Translate videos")),
+        Binding("l", "open('live')", _("Live translation")),
+        Binding("m", "open('models')", _("Models")),
+        Binding("g", "switch_language", "English / Tiếng Việt"),
+        Binding("q", "app.quit", _("Quit")),
     ]
 
     def compose(self) -> ComposeResult:
         yield Header(show_clock=True)
         with Vertical(id="home"):
             yield Static(TITLE, id="title")
-            yield Static("Dịch phim ngay trên máy · Việt · Anh · Nhật · Trung", id="tagline")
+            yield Static(
+                _("Translate films on your own machine · Vietnamese · English · Japanese · Chinese"),
+                id="tagline",
+            )
             yield Static(id="sysinfo")
+            with Horizontal(id="ui-language-row"):
+                yield Label("🌐 " + _("App language"))
+                yield Select(
+                    [(name, code) for code, name in LANGUAGES.items()],
+                    value=get_settings().ui_language,
+                    allow_blank=False,
+                    id="ui-language",
+                )
             with Horizontal(id="cards"):
                 for key, label in CARDS.items():
                     yield Button(label, id=f"go-{key}", classes="card", variant="primary")
@@ -49,7 +64,9 @@ class HomeScreen(Screen[None]):
     def on_screen_resume(self) -> None:
         profile = self.app.profile  # type: ignore[attr-defined]
         self.query_one("#sysinfo", Static).update(
-            f"Cấu hình: [b]{profile.name}[/b] · dịch bằng {profile.mt} · ổ đĩa trống {free_gb():.1f} GB"
+            _("Profile: [b]{profile}[/b] · translating with {model} · free disk {free:.1f} GB").format(
+                profile=profile.name, model=profile.mt, free=free_gb()
+            )
         )
 
     def on_button_pressed(self, event: Button.Pressed) -> None:
@@ -58,3 +75,17 @@ class HomeScreen(Screen[None]):
 
     def action_open(self, name: str) -> None:
         self.app.push_screen(name)
+
+    @on(Select.Changed, "#ui-language")
+    def _language_chosen(self, event: Select.Changed) -> None:
+        if event.value != get_settings().ui_language:
+            self._relaunch_in(str(event.value))
+
+    def action_switch_language(self) -> None:
+        self._relaunch_in("vi" if get_settings().ui_language == "en" else "en")
+
+    def _relaunch_in(self, lang: str) -> None:
+        from livetrans.tui.app import RELAUNCH
+
+        save_preferences(ui_language=lang)
+        self.app.exit(RELAUNCH)

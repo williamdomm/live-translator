@@ -10,6 +10,8 @@ from textual.app import App
 from textual.notifications import SeverityLevel
 
 from livetrans.config.profiles import Profile, get_profile
+from livetrans.config.settings import get_settings
+from livetrans.i18n import _, set_language
 from livetrans.tui.batch import BatchScreen
 from livetrans.tui.home import HomeScreen
 from livetrans.tui.live import LiveScreen
@@ -35,12 +37,12 @@ class _NotifyHandler(logging.Handler):
 class LivetransApp(App[None]):
     CSS_PATH = "app.tcss"
     TITLE = "livetrans"
-    SUB_TITLE = "dịch phim ngay trên máy"
     SCREENS: ClassVar = {"home": HomeScreen, "batch": BatchScreen, "live": LiveScreen, "models": ModelsScreen}
 
     def __init__(self, profile: Profile | None = None) -> None:
         super().__init__()
         self.profile = profile or get_profile()
+        self.sub_title = _("translate films on this machine")
 
     def on_mount(self) -> None:
         self.theme = "tokyo-night"
@@ -69,6 +71,19 @@ def prepare_process() -> None:
         resource_tracker.ensure_running()
 
 
+RELAUNCH = "relaunch"
+
+
 def run(profile: Profile | None = None) -> None:
+    """Run the UI. Changing the UI language exits with RELAUNCH: screens build their text when their
+    modules load, so the screen modules are reloaded in the new language and the app starts again."""
+    import importlib
+    import sys
+
     prepare_process()
-    LivetransApp(profile).run()
+    app: LivetransApp = LivetransApp(profile)
+    while app.run() == RELAUNCH:
+        set_language(get_settings().ui_language)
+        for name in ("tui.labels", "tui.home", "tui.batch", "tui.live", "tui.models", "tui.app"):
+            importlib.reload(sys.modules[f"livetrans.{name}"])
+        app = sys.modules["livetrans.tui.app"].LivetransApp(app.profile)

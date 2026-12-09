@@ -16,9 +16,10 @@ from rich.table import Table
 
 from livetrans.config.catalog import CANDIDATES
 from livetrans.config.profiles import PROFILES, get_profile
-from livetrans.config.settings import get_settings
-from livetrans.domain.types import Lang
+from livetrans.config.settings import get_settings, save_preferences
+from livetrans.domain.types import Lang, Style
 from livetrans.errors import LivetransError
+from livetrans.i18n import LANGUAGES, _
 
 app = typer.Typer(
     invoke_without_command=True,
@@ -32,6 +33,10 @@ console = Console()
 ROOT = Path(__file__).resolve().parents[3]
 BENCH_DATA = ROOT / "bench" / "data"
 LANGS = [lang.value for lang in Lang]
+STYLE_HELP = (
+    "natural; uncensored (keep tone, emotion and swearing as strong as the original); "
+    "clean (family-friendly). Default: the saved preference."
+)
 
 
 def _outputs(value: str) -> frozenset[str]:
@@ -81,6 +86,7 @@ def live(
     show_source: Annotated[bool, typer.Option(help="Show the original line under the translation.")] = False,
     profile: Annotated[str | None, typer.Option(help="Hardware profile (default by OS).")] = None,
     download: Annotated[bool, typer.Option(help="Allow fetching missing model weights.")] = False,
+    style: Annotated[Style | None, typer.Option(help=STYLE_HELP)] = None,
 ) -> None:
     """Translate what is playing right now into an overlay and/or a voice-over."""
     from livetrans.application.live.session import LiveOptions, run_live
@@ -95,6 +101,7 @@ def live(
         show_source=show_source,
         allow_download=download,
         log_dir=get_settings().models_dir.parent / "logs",
+        style=style or get_settings().style,
     )
     run_live(opts, get_profile(profile))
 
@@ -120,8 +127,10 @@ def batch(
     force: Annotated[bool, typer.Option(help="Redo everything, ignore cached steps.")] = False,
     dry_run: Annotated[bool, typer.Option(help="Only show the plan and a time estimate.")] = False,
     download: Annotated[bool, typer.Option(help="Allow fetching missing model weights.")] = False,
+    style: Annotated[Style | None, typer.Option(help=STYLE_HELP)] = None,
 ) -> None:
     """Translate whole videos: subtitles (.srt) and/or a voice-over track, muxed into .mkv."""
+    style = style or get_settings().style
     from livetrans.application.batch.discover import find_videos, parse_selection
     from livetrans.application.batch.engines import Engines, check_speech_supported
     from livetrans.application.batch.job import BatchOptions, plan_video, run_video
@@ -138,7 +147,7 @@ def batch(
     for i, v in enumerate(videos, 1):
         table.add_row(str(i), str(v))
     console.print(table)
-    spec = typer.prompt("Chọn video (vd 1,3-5 hoặc all)", default="all") if pick else select
+    spec = typer.prompt(_("Choose videos (e.g. 1,3-5 or all)"), default="all") if pick else select
     try:
         idx = parse_selection(spec or "all", len(videos))
     except ValueError as exc:
@@ -153,21 +162,28 @@ def batch(
         bilingual=bilingual,
         mux=mux,
         scene_detect=scene_detect,
+        style=style,
     )
     console.print(
-        f"\nProfile [bold]{prof.name}[/] · dịch sang {tgt.value} · đầu ra: {', '.join(sorted(outputs))}\n"
+        "\n"
+        + _("Profile [bold]{profile}[/] · into {lang} · style {style} · outputs: {outputs}").format(
+            profile=prof.name, lang=tgt.value, style=style.value, outputs=", ".join(sorted(outputs))
+        )
+        + "\n"
     )
     plans, total = [], 0.0
     for i in idx:
         try:
             plan = plan_video(videos[i], opts, prof)
         except LivetransError as exc:
-            console.print(f"  [yellow]bỏ qua[/] {videos[i].name}: {exc}")
+            console.print(
+                "  " + _("[yellow]Skipped[/] {name}: {error}").format(name=videos[i].name, error=exc)
+            )
             continue
         plans.append(plan)
         total += plan.est_s
         console.print(plan.describe())
-    console.print(f"\nTổng ước tính thô: ~{total / 60:.0f} phút cho {len(plans)} video.")
+    console.print("\n" + _("Rough total: ~{m:.0f} min for {n} videos.").format(m=total / 60, n=len(plans)))
     if dry_run or not plans:
         return
     failed: list[str] = []
@@ -180,16 +196,32 @@ def batch(
                 produced = await run_video(plan, opts, engines, log=console.print)
             except LivetransError as exc:
                 failed.append(plan.video.name)
-                console.print(f"  [red]LỖI:[/] {exc}")
+                console.print("  " + _("[red]Error:[/] {error}").format(error=exc))
                 continue
             for kind, path in produced.items():
                 console.print(f"  {kind}: {path}")
 
-    with Engines(prof, download, get_settings().models_dir.parent / "logs") as engines:
+    with Engines(prof, download, get_settings().models_dir.parent / "logs", style=style) as engines:
         asyncio.run(run_all(engines))
     if failed:
-        console.print("[red]Không xong:[/] " + ", ".join(failed))
+        console.print(_("[red]Not finished:[/] {names}").format(names=", ".join(failed)))
         raise typer.Exit(1)
+
+
+# ------------------------------------------------------------------------- preferences
+@app.command()
+def config(
+    ui_language: Annotated[
+        str | None, typer.Option("--ui-language", help="Language of the app: en or vi.")
+    ] = None,
+    style: Annotated[Style | None, typer.Option(help="Default translation style. " + STYLE_HELP)] = None,
+) -> None:
+    """Show or change saved preferences (the UI changes them too)."""
+    if ui_language is not None and ui_language not in LANGUAGES:
+        raise typer.BadParameter(f"use one of: {', '.join(LANGUAGES)}")
+    changes = {k: v for k, v in {"ui_language": ui_language, "style": style}.items() if v is not None}
+    s = save_preferences(**changes) if changes else get_settings()
+    console.print(f"ui_language = {s.ui_language}\nstyle = {s.style.value}")
 
 
 # ------------------------------------------------------------------------- inspection
@@ -371,7 +403,9 @@ def bench_live(
                 partials=partials,
             )
         )
-    table = Table("#", "nói (s)", "chữ đầu", "bản dịch đầu", "bản cuối sau khi nói xong", "câu", box=None)
+    table = Table(
+        "#", "speech (s)", "first text", "first translation", "final after speech end", "line", box=None
+    )
     for x in lines:
         if x.final is None:
             continue

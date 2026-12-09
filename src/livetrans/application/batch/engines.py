@@ -10,7 +10,7 @@ from typing import Any, Self
 
 from livetrans.config.catalog import CANDIDATES, resolve
 from livetrans.config.profiles import Profile
-from livetrans.domain.types import Lang
+from livetrans.domain.types import Lang, Style
 from livetrans.errors import ModelNotAvailableError, UnsupportedError
 
 log = logging.getLogger(__name__)
@@ -25,8 +25,11 @@ def check_speech_supported(target: Lang) -> None:
 
 
 class Engines:
-    def __init__(self, profile: Profile, allow_download: bool, log_dir: Path) -> None:
+    def __init__(
+        self, profile: Profile, allow_download: bool, log_dir: Path, style: Style = Style.NATURAL
+    ) -> None:
         self.profile = profile
+        self.style = style
         self.allow_download = allow_download
         self.log_dir = log_dir
         self._stack = ExitStack()
@@ -64,7 +67,7 @@ class Engines:
             server = self._stack.enter_context(
                 translation_server(self.profile, self.allow_download, self.log_dir)
             )
-            self._translator = LlamaTranslator(server.base_url, c.prompt)
+            self._translator = LlamaTranslator(server.base_url, c.prompt, style=self.style)
         return self._translator
 
     def memory(self) -> Any:

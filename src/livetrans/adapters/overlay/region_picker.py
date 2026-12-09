@@ -11,6 +11,7 @@ from PySide6.QtGui import QColor, QGuiApplication, QKeyEvent, QMouseEvent, QPain
 from PySide6.QtWidgets import QRubberBand, QWidget
 
 from livetrans.adapters.capture.screen import ScreenRegion
+from livetrans.i18n import _
 
 
 class _Picker(QWidget):
@@ -33,7 +34,7 @@ class _Picker(QWidget):
         painter.drawText(
             self.rect().adjusted(0, 40, 0, 0),
             Qt.AlignmentFlag.AlignHCenter,
-            "Kéo chuột quanh vùng phụ đề của video · Esc để huỷ",
+            _("Drag around the video's subtitles · Esc to cancel"),
         )
 
     def mousePressEvent(self, event: QMouseEvent) -> None:  # noqa: N802

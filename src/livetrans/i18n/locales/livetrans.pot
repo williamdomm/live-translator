@@ -1,0 +1,391 @@
+#, python-brace-format
+msgid "   source: {src}, language: {lang}"
+msgstr ""
+
+#, python-brace-format
+msgid "   ~{lines} lines, rough estimate ~{m:.0f} min of processing"
+msgstr ""
+
+msgid "  detecting scene cuts…"
+msgstr ""
+
+#, python-brace-format
+msgid "  done in {m:.1f} min"
+msgstr ""
+
+msgid "  extracting audio…"
+msgstr ""
+
+msgid "  generating the voice-over…"
+msgstr ""
+
+#, python-brace-format
+msgid "  resuming translation at line {i}/{n}"
+msgstr ""
+
+#, python-brace-format
+msgid "  source: reusing {n} existing lines"
+msgstr ""
+
+msgid "  speech recognition (the slowest step)…"
+msgstr ""
+
+#, python-brace-format
+msgid "  translated {done}/{n}  (~{per:.1f} s/line, ~{left:.0f} min left)"
+msgstr ""
+
+#, python-brace-format
+msgid "  using existing {lang} subtitles ({n} lines)"
+msgstr ""
+
+msgid "  voice-over: reusing the existing one"
+msgstr ""
+
+#, python-brace-format
+msgid ""
+"  voice-over: {lines} lines, {fast} read faster (up to x{speed:.2f}), "
+"{over:.1f} s spilling into the next line in total"
+msgstr ""
+
+#, python-brace-format
+msgid "  {n} lines, source language: {lang}"
+msgstr ""
+
+msgid "1 · Choose videos"
+msgstr ""
+
+msgid "2 · Queue & options"
+msgstr ""
+
+msgid "Add whole folder"
+msgstr ""
+
+#, python-brace-format
+msgid "Added {n} video"
+msgid_plural "Added {n} videos"
+msgstr[0] ""
+msgstr[1] ""
+
+msgid "Allow model downloads"
+msgstr ""
+
+msgid "App language"
+msgstr ""
+
+msgid "Back"
+msgstr ""
+
+msgid "Bilingual"
+msgstr ""
+
+msgid "Choose at least one output"
+msgstr ""
+
+msgid "Choose at least one output: subtitles or voice-over"
+msgstr ""
+
+msgid "Choose videos (e.g. 1,3-5 or all)"
+msgstr ""
+
+msgid "Clear list"
+msgstr ""
+
+msgid "Click a video to add it, or paste a path and press Enter"
+msgstr ""
+
+msgid "Detect scene cuts"
+msgstr ""
+
+msgid "Detect source language"
+msgstr ""
+
+msgid "Download selected model"
+msgstr ""
+
+#, python-brace-format
+msgid "Downloading [b]{name}[/b] (~{size} MB)…"
+msgstr ""
+
+msgid "Drag around the video's subtitles · Esc to cancel"
+msgstr ""
+
+msgid "Estimate"
+msgstr ""
+
+msgid "Family-friendly: tone it down"
+msgstr ""
+
+msgid "Language"
+msgstr ""
+
+msgid "License"
+msgstr ""
+
+msgid "Lines"
+msgstr ""
+
+msgid "Live translation"
+msgstr ""
+
+msgid "Making the voice-over"
+msgstr ""
+
+msgid "Models"
+msgstr ""
+
+#, python-brace-format
+msgid "Models · profile {profile} · free disk {free:.1f} GB"
+msgstr ""
+
+msgid "Natural"
+msgstr ""
+
+msgid ""
+"Needs [b]Screen Recording[/b] permission for this terminal (macOS: System"
+" Settings → Privacy & Security). The 'on-screen subtitles' source asks "
+"you to drag a box around the subtitles. DRM-protected films usually "
+"capture as a black screen."
+msgstr ""
+
+msgid "No video file or folder there"
+msgstr ""
+
+msgid "No video selected"
+msgstr ""
+
+#, python-brace-format
+msgid "Not enough space: needs ~{need:.1f} GB, {free:.1f} GB free"
+msgstr ""
+
+msgid "Notes"
+msgstr ""
+
+msgid "On-screen subtitles (OCR)"
+msgstr ""
+
+msgid "Paste a file or folder path…"
+msgstr ""
+
+#, python-brace-format
+msgid "Plan: {n} videos, rough estimate {time}"
+msgstr ""
+
+#, python-brace-format
+msgid ""
+"Profile [bold]{profile}[/] · into {lang} · style {style} · outputs: "
+"{outputs}"
+msgstr ""
+
+#, python-brace-format
+msgid ""
+"Profile: [b]{profile}[/b] · translating with {model} · free disk "
+"{free:.1f} GB"
+msgstr ""
+
+msgid "Quit"
+msgstr ""
+
+msgid "Ready"
+msgstr ""
+
+msgid "Refresh"
+msgstr ""
+
+#, python-brace-format
+msgid "Rough total: ~{m:.0f} min for {n} videos."
+msgstr ""
+
+msgid "Show original line"
+msgstr ""
+
+msgid "Show plan"
+msgstr ""
+
+msgid "Source"
+msgstr ""
+
+msgid "Start"
+msgstr ""
+
+msgid "Start over"
+msgstr ""
+
+msgid "Status"
+msgstr ""
+
+msgid "Stop"
+msgstr ""
+
+msgid "Subtitles (.srt)"
+msgstr ""
+
+msgid "Subtitles over the video"
+msgstr ""
+
+msgid "System sound (works with headphones)"
+msgstr ""
+
+msgid "Task"
+msgstr ""
+
+msgid ""
+"Translate films on your own machine · Vietnamese · English · Japanese · "
+"Chinese"
+msgstr ""
+
+msgid "Translate into"
+msgstr ""
+
+msgid "Translate videos"
+msgstr ""
+
+msgid "Translating"
+msgstr ""
+
+msgid "Uncensored: keep the swearing"
+msgstr ""
+
+msgid "Video already in the list"
+msgstr ""
+
+msgid "Voice-over"
+msgstr ""
+
+msgid "Voice-over is only available in Vietnamese for now"
+msgstr ""
+
+msgid "[dim]– not downloaded[/]"
+msgstr ""
+
+msgid "[green]All done.[/]"
+msgstr ""
+
+msgid "[green]✓ downloaded[/]"
+msgstr ""
+
+#, python-brace-format
+msgid "[red]Could not download {name}:[/] {error}"
+msgstr ""
+
+#, python-brace-format
+msgid "[red]Could not read[/] {name}: {error}"
+msgstr ""
+
+#, python-brace-format
+msgid "[red]Error:[/] {error}"
+msgstr ""
+
+#, python-brace-format
+msgid "[red]Not finished:[/] {names}"
+msgstr ""
+
+#, python-brace-format
+msgid "[red]Unexpected error in {name}:[/] {error}"
+msgstr ""
+
+#, python-brace-format
+msgid "[red]Unexpected error:[/] {error}"
+msgstr ""
+
+#, python-brace-format
+msgid "[yellow]Skipped[/] {name}: {error}"
+msgstr ""
+
+msgid "[yellow]Stopped.[/]"
+msgstr ""
+
+msgid ""
+"[yellow]Will stop after the current line — finished work is kept; run "
+"again to continue.[/]"
+msgstr ""
+
+msgid "audio"
+msgstr ""
+
+msgid "audio → speech recognition"
+msgstr ""
+
+msgid "detect"
+msgstr ""
+
+msgid ""
+"image subtitles in the video (PGS/VobSub) can't be read yet → using the "
+"audio"
+msgstr ""
+
+msgid "sidecar subtitles"
+msgstr ""
+
+#, python-brace-format
+msgid "sidecar subtitles ({name})"
+msgstr ""
+
+msgid "source is already in the target language"
+msgstr ""
+
+#, python-brace-format
+msgid "stopped (code {code})"
+msgstr ""
+
+msgid "subtitles in the video"
+msgstr ""
+
+#, python-brace-format
+msgid "subtitles in the video (track #{n})"
+msgstr ""
+
+msgid "translate films on this machine"
+msgstr ""
+
+#, python-brace-format
+msgid ""
+"{lang} subtitles already exist: reusing them instead of translating (add "
+"--force to translate again)"
+msgstr ""
+
+#, python-brace-format
+msgid "{name}  ({m:.0f} min)"
+msgstr ""
+
+#, python-brace-format
+msgid "~{n:.1f} h"
+msgstr ""
+
+#, python-brace-format
+msgid "~{n} min"
+msgstr ""
+
+#, python-brace-format
+msgid "~{n} s"
+msgstr ""
+
+msgid "■ Stop"
+msgstr ""
+
+msgid "▶ Start"
+msgstr ""
+
+msgid "★ = used by this machine's profile · select a row, then Download"
+msgstr ""
+
+msgid ""
+"🎧  Live translation\n"
+"\n"
+"What's playing → subtitles\n"
+"over the video / voice-over"
+msgstr ""
+
+msgid ""
+"🎬  Translate videos\n"
+"\n"
+"Whole film → .srt subtitles,\n"
+"voice-over, .mkv file"
+msgstr ""
+
+msgid ""
+"🧠  Models\n"
+"\n"
+"See and download models\n"
+"for this machine"
+msgstr ""
+

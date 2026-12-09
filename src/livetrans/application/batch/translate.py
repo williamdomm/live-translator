@@ -28,6 +28,11 @@ def _drifted(source: str, translation: str) -> bool:
     return src <= 15 and len("".join(translation.split())) > max(25, src * 4)
 
 
+def _copied(source: str, translation: str, earlier: Sequence[Segment]) -> bool:
+    """The translation of a different earlier line, repeated word for word (Hy-MT3-1.8B does this)."""
+    return any(e.translation == translation and e.text != source for e in earlier)
+
+
 class BatchTermExtractor(Protocol):
     async def extract_terms_batch(self, lines: Sequence[str], src: Lang, target: Lang) -> dict[str, str]: ...
 
@@ -100,6 +105,10 @@ async def translate_cues(
             # a very short line sometimes gets the NEXT line translated instead: retry without the future
             parts = [p async for p in translator.translate(seg, target, replace(pack, upcoming=()))]
             seg.translation = "".join(parts).strip()
+        if _copied(c.text, seg.translation, pack.lines):
+            # an earlier line's translation copied out of the context: retry this line on its own
+            alone = replace(pack, lines=(), upcoming=())
+            seg.translation = "".join([p async for p in translator.translate(seg, target, alone)]).strip()
         ctx.commit(seg)
         result.append(Cue(c.start, c.end, c.text, seg.translation, c.speaker))
         if on_line:

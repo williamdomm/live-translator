@@ -32,12 +32,13 @@ from textual.widgets import (
 from livetrans.application.batch.discover import VIDEO_EXT, find_videos
 from livetrans.application.batch.engines import Engines
 from livetrans.application.batch.job import BatchOptions, Plan, plan_video, run_video
-from livetrans.config.settings import get_settings
-from livetrans.domain.types import Lang
+from livetrans.config.settings import get_settings, save_preferences
+from livetrans.domain.types import Lang, Style
 from livetrans.errors import LivetransError
+from livetrans.i18n import _, ngettext
+from livetrans.tui.labels import LANG_LABELS, style_options
 
-LANG_LABELS = {Lang.VI: "Tiếng Việt", Lang.EN: "English", Lang.JA: "日本語", Lang.ZH: "中文"}
-STAGES = {"translate": "Đang dịch", "voice-over": "Đang tạo thuyết minh"}
+STAGES = {"translate": _("Translating"), "voice-over": _("Making the voice-over")}
 log = logging.getLogger(__name__)
 
 
@@ -54,10 +55,10 @@ class VideoTree(DirectoryTree):
 
 def _duration(seconds: float) -> str:
     if seconds < 90:
-        return f"~{max(1, round(seconds))} giây"
+        return _("~{n} s").format(n=max(1, round(seconds)))
     if seconds < 5400:
-        return f"~{round(seconds / 60)} phút"
-    return f"~{seconds / 3600:.1f} giờ"
+        return _("~{n} min").format(n=round(seconds / 60))
+    return _("~{n:.1f} h").format(n=seconds / 3600)
 
 
 def _start_dir() -> Path:
@@ -67,10 +68,10 @@ def _start_dir() -> Path:
 
 class BatchScreen(Screen[None]):
     BINDINGS: ClassVar[list[BindingType]] = [
-        Binding("escape", "app.pop_screen", "Quay lại"),
-        Binding("p", "plan", "Xem kế hoạch"),
-        Binding("r", "run", "Bắt đầu"),
-        Binding("s", "stop", "Dừng"),
+        Binding("escape", "app.pop_screen", _("Back")),
+        Binding("p", "plan", _("Show plan")),
+        Binding("r", "run", _("Start")),
+        Binding("s", "stop", _("Stop")),
     ]
 
     def __init__(self) -> None:
@@ -84,52 +85,56 @@ class BatchScreen(Screen[None]):
         yield Header(show_clock=True)
         with Horizontal(id="batch-top"):
             with Vertical(id="browser"):
-                yield Label("1 · Chọn video", classes="section-title")
-                yield Label("Bấm vào video để thêm, hoặc dán đường dẫn rồi Enter", classes="hint")
-                yield Input(placeholder="Dán đường dẫn file hoặc thư mục…", id="path")
+                yield Label(_("1 · Choose videos"), classes="section-title")
+                yield Label(_("Click a video to add it, or paste a path and press Enter"), classes="hint")
+                yield Input(placeholder=_("Paste a file or folder path…"), id="path")
                 yield VideoTree(self._current_dir, id="tree")
                 with Horizontal(classes="buttons"):
-                    yield Button("Thêm cả thư mục", id="add-dir")
-                    yield Button("Xoá danh sách", id="clear")
+                    yield Button(_("Add whole folder"), id="add-dir")
+                    yield Button(_("Clear list"), id="clear")
             with Vertical(id="settings"):
-                yield Label("2 · Danh sách & tuỳ chọn", classes="section-title")
+                yield Label(_("2 · Queue & options"), classes="section-title")
                 yield SelectionList[str](id="queue")
                 with Horizontal(classes="row"):
                     yield Select(
                         [(v, k.value) for k, v in LANG_LABELS.items()],
                         value="vi",
                         allow_blank=False,
-                        prompt="Dịch sang",
+                        prompt=_("Translate into"),
                         id="target",
                     )
                     yield Select(
-                        [("Tự nhận ngôn ngữ nguồn", "auto")] + [(v, k.value) for k, v in LANG_LABELS.items()],
+                        [(_("Detect source language"), "auto")]
+                        + [(v, k.value) for k, v in LANG_LABELS.items()],
                         value="auto",
                         allow_blank=False,
                         id="source",
                     )
+                    yield Select(
+                        style_options(), value=get_settings().style.value, allow_blank=False, id="style"
+                    )
                 with Horizontal(classes="row"):
-                    yield Checkbox("Phụ đề (.srt)", value=True, id="out-text")
-                    yield Checkbox("Thuyết minh", value=False, id="out-speech")
-                    yield Checkbox("Song ngữ", value=False, id="bilingual")
+                    yield Checkbox(_("Subtitles (.srt)"), value=True, id="out-text")
+                    yield Checkbox(_("Voice-over"), value=False, id="out-speech")
+                    yield Checkbox(_("Bilingual"), value=False, id="bilingual")
                 with Horizontal(classes="row"):
-                    yield Checkbox("Dò chuyển cảnh", value=False, id="scenes")
-                    yield Checkbox("Cho phép tải model", value=False, id="download")
-                    yield Checkbox("Làm lại từ đầu", value=False, id="force")
+                    yield Checkbox(_("Detect scene cuts"), value=False, id="scenes")
+                    yield Checkbox(_("Allow model downloads"), value=False, id="download")
+                    yield Checkbox(_("Start over"), value=False, id="force")
                 with Horizontal(classes="buttons"):
-                    yield Button("Xem kế hoạch", id="plan")
-                    yield Button("▶ Bắt đầu", id="run", variant="success")
-                    yield Button("■ Dừng", id="stop", variant="error", disabled=True)
+                    yield Button(_("Show plan"), id="plan")
+                    yield Button(_("▶ Start"), id="run", variant="success")
+                    yield Button(_("■ Stop"), id="stop", variant="error", disabled=True)
         yield DataTable(id="plans", zebra_stripes=True)
         with Horizontal(id="progress-row"):
-            yield Label("Sẵn sàng", id="stage")
+            yield Label(_("Ready"), id="stage")
             yield ProgressBar(id="progress", show_eta=True)
         yield RichLog(id="log", markup=True, wrap=True)
         yield Footer()
 
     def on_mount(self) -> None:
         table = self.query_one("#plans", DataTable)
-        table.add_columns("Video", "Nguồn", "Ngôn ngữ", "Số câu", "Ước tính", "Ghi chú")
+        table.add_columns("Video", _("Source"), _("Language"), _("Lines"), _("Estimate"), _("Notes"))
 
     # ------------------------------------------------------------------ queue
     def _add(self, paths: Iterable[Path]) -> None:
@@ -140,7 +145,11 @@ class BatchScreen(Screen[None]):
                 self._videos.append(p)
                 queue.add_option((p.name, str(p), True))
                 added += 1
-        self.notify(f"Đã thêm {added} video" if added else "Video đã có trong danh sách")
+        self.notify(
+            ngettext("Added {n} video", "Added {n} videos", added).format(n=added)
+            if added
+            else _("Video already in the list")
+        )
 
     @on(DirectoryTree.FileSelected)
     def _file_selected(self, event: DirectoryTree.FileSelected) -> None:
@@ -159,7 +168,7 @@ class BatchScreen(Screen[None]):
         elif path.is_file() and path.suffix.lower() in VIDEO_EXT:
             self._add([path])
         else:
-            self.notify("Không thấy file video hoặc thư mục đó", severity="error")
+            self.notify(_("No video file or folder there"), severity="error")
 
     @on(Button.Pressed, "#add-dir")
     def _add_dir(self) -> None:
@@ -180,13 +189,17 @@ class BatchScreen(Screen[None]):
         }
         target = Lang(str(self.query_one("#target", Select).value))
         if not outputs:
-            self.notify("Chọn ít nhất một đầu ra: phụ đề hoặc thuyết minh", severity="error")
+            self.notify(_("Choose at least one output: subtitles or voice-over"), severity="error")
             return None
         if "speech" in outputs and target is not Lang.VI:
-            self.notify("Thuyết minh hiện chỉ có tiếng Việt", severity="error")
+            self.notify(_("Voice-over is only available in Vietnamese for now"), severity="error")
             return None
         source = str(self.query_one("#source", Select).value)
+        style = Style(str(self.query_one("#style", Select).value))
+        if style is not get_settings().style:
+            save_preferences(style=style.value)  # remembered for next time
         return BatchOptions(
+            style=style,
             to=frozenset(outputs),
             target=target,
             source=None if source == "auto" else Lang(source),
@@ -207,7 +220,7 @@ class BatchScreen(Screen[None]):
         if opts is None:
             return
         if not videos:
-            self.notify("Chưa chọn video nào", severity="warning")
+            self.notify(_("No video selected"), severity="warning")
             return
         self._make_plans(videos, opts, run_after=False)
 
@@ -219,10 +232,15 @@ class BatchScreen(Screen[None]):
             try:
                 plans.append(plan_video(v, opts, profile))
             except LivetransError as exc:
-                self.app.call_from_thread(self._log, f"[yellow]Bỏ qua[/] {v.name}: {exc}")
+                self.app.call_from_thread(
+                    self._log, _("[yellow]Skipped[/] {name}: {error}").format(name=v.name, error=exc)
+                )
             except Exception as exc:  # unreadable file etc.: report it, keep the UI alive
                 log.exception("planning failed for %s", v)
-                self.app.call_from_thread(self._log, f"[red]Không đọc được[/] {v.name}: {exc!r}")
+                self.app.call_from_thread(
+                    self._log,
+                    _("[red]Could not read[/] {name}: {error}").format(name=v.name, error=repr(exc)),
+                )
         self.app.call_from_thread(self._show_plans, plans)
         if run_after and plans:
             self.app.call_from_thread(self._start_run, plans, opts)
@@ -230,18 +248,22 @@ class BatchScreen(Screen[None]):
     def _show_plans(self, plans: list[Plan]) -> None:
         table = self.query_one("#plans", DataTable)
         table.clear()
-        names = {"sidecar": "phụ đề kèm theo", "stream": "phụ đề trong video", "audio": "âm thanh"}
+        names = {
+            "sidecar": _("sidecar subtitles"),
+            "stream": _("subtitles in the video"),
+            "audio": _("audio"),
+        }
         for p in plans:
             table.add_row(
                 p.video.name,
                 names[p.source],
-                p.source_lang.value if p.source_lang else "tự nhận",
+                p.source_lang.value if p.source_lang else _("detect"),
                 str(p.est_lines),
                 _duration(p.est_s),
                 "; ".join(p.notes),
             )
         total = sum(p.est_s for p in plans)
-        self._log(f"Kế hoạch: {len(plans)} video, ước tính thô {_duration(total)}")
+        self._log(_("Plan: {n} videos, rough estimate {time}").format(n=len(plans), time=_duration(total)))
 
     # -------------------------------------------------------------------- run
     @on(Button.Pressed, "#run")
@@ -251,7 +273,7 @@ class BatchScreen(Screen[None]):
         if opts is None:
             return
         if not videos:
-            self.notify("Chưa chọn video nào", severity="warning")
+            self.notify(_("No video selected"), severity="warning")
             return
         self._make_plans(videos, opts, run_after=True)
 
@@ -263,7 +285,9 @@ class BatchScreen(Screen[None]):
     @on(Button.Pressed, "#stop")
     def action_stop(self) -> None:
         self._cancel.set()
-        self._log("[yellow]Sẽ dừng sau câu đang làm — phần đã xong được giữ lại, chạy lại sẽ làm tiếp.[/]")
+        self._log(
+            _("[yellow]Will stop after the current line — finished work is kept; run again to continue.[/]")
+        )
 
     @work(thread=True, exclusive=True, group="run")
     def _run(self, plans: list[Plan], opts: BatchOptions, allow_download: bool) -> None:
@@ -276,7 +300,8 @@ class BatchScreen(Screen[None]):
             call(self._progress, stage, done, total)
 
         async def run_all() -> None:
-            with Engines(profile, allow_download, get_settings().models_dir.parent / "logs") as engines:
+            log_dir = get_settings().models_dir.parent / "logs"
+            with Engines(profile, allow_download, log_dir, style=opts.style) as engines:
                 for n, plan in enumerate(plans, 1):
                     if self._cancel.is_set():
                         break
@@ -286,27 +311,32 @@ class BatchScreen(Screen[None]):
                             plan, opts, engines, log=lambda m: call(self._log, m), step=step
                         )
                     except LivetransError as exc:
-                        call(self._log, f"[red]Lỗi:[/] {exc}")
+                        call(self._log, _("[red]Error:[/] {error}").format(error=exc))
                         continue
                     except RunCancelledError:
                         raise
                     except Exception as exc:  # a library failure must not take the whole UI down
                         log.exception("batch run failed for %s", plan.video)
-                        call(self._log, f"[red]Lỗi không mong muốn ở {plan.video.name}:[/] {exc!r}")
+                        call(
+                            self._log,
+                            _("[red]Unexpected error in {name}:[/] {error}").format(
+                                name=plan.video.name, error=repr(exc)
+                            ),
+                        )
                         continue
                     for kind, path in out.items():
                         call(self._log, f"  [green]✓[/] {kind}: {path}")
 
         try:
             asyncio.run(run_all())
-            call(self._log, "[yellow]Đã dừng.[/]" if self._cancel.is_set() else "[green]Xong tất cả.[/]")
+            call(self._log, _("[yellow]Stopped.[/]") if self._cancel.is_set() else _("[green]All done.[/]"))
         except RunCancelledError:
-            call(self._log, "[yellow]Đã dừng.[/]")
+            call(self._log, _("[yellow]Stopped.[/]"))
         except LivetransError as exc:
-            call(self._log, f"[red]Lỗi:[/] {exc}")
+            call(self._log, _("[red]Error:[/] {error}").format(error=exc))
         except Exception as exc:  # e.g. a model server that failed to start
             log.exception("batch run failed")
-            call(self._log, f"[red]Lỗi không mong muốn:[/] {exc!r}")
+            call(self._log, _("[red]Unexpected error:[/] {error}").format(error=repr(exc)))
         finally:
             call(self._set_running, False)
 
@@ -320,7 +350,7 @@ class BatchScreen(Screen[None]):
         self.query_one("#plan", Button).disabled = running
         self.query_one("#stop", Button).disabled = not running
         if not running:
-            self.query_one("#stage", Label).update("Sẵn sàng")
+            self.query_one("#stage", Label).update(_("Ready"))
 
     def _log(self, message: str) -> None:
         self.query_one("#log", RichLog).write(message)

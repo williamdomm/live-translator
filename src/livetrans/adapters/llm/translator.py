@@ -11,7 +11,7 @@ from openai.types.chat import ChatCompletionMessageParam
 
 from livetrans.adapters.llm.prompts import BUILDERS, ThinkStripper
 from livetrans.domain.context import ContextPack
-from livetrans.domain.types import Lang, Segment
+from livetrans.domain.types import Lang, Segment, Style
 
 
 # Sampling recommended on the Hy-MT3 model card (1.8B / 7B); Qwen3 non-thinking defaults otherwise.
@@ -42,6 +42,7 @@ class LlamaTranslator:
         *,
         max_tokens: int = 200,
         preferences: Sequence[str] | None = None,
+        style: Style = Style.NATURAL,
     ) -> None:
         self._client = local_client(base_url)
         self.prompt = prompt
@@ -49,10 +50,12 @@ class LlamaTranslator:
         self._sampling = SAMPLING[prompt]
         self.max_tokens = max_tokens
         self.preferences = preferences
+        self.style = style
 
     async def translate(self, seg: Segment, target: Lang, ctx: ContextPack) -> AsyncIterator[str]:
         messages = cast(
-            "list[ChatCompletionMessageParam]", self._build(seg.text, target, ctx, self.preferences)
+            "list[ChatCompletionMessageParam]",
+            self._build(seg.text, target, ctx, self.preferences, style=self.style),
         )
         stream = await self._client.chat.completions.create(
             model="local",

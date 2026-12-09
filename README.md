@@ -65,6 +65,10 @@ uv run livetrans batch ~/Movies --to text,speech --target vi --pick --download
   Đã có phụ đề đích thì dùng lại. Dịch có ngữ cảnh hai chiều (câu trước + 3 câu sau), ghép câu bị cắt đôi,
   `--scene-detect` để reset ngữ cảnh đúng chỗ chuyển cảnh. Dừng giữa chừng rồi chạy lại: tiếp tục từ chỗ dừng.
 - Thuyết minh hiện chỉ có tiếng Việt; phụ đề có cả 4 ngôn ngữ.
+- **Văn phong**: `--style natural` (mặc định) · `uncensored` (phóng khoáng, giữ nguyên chửi thề và cảm xúc)
+  · `clean` (lịch sự, làm nhẹ từ tục). Xem [docs/style.md](docs/style.md).
+- **Ngôn ngữ của app**: tiếng Anh (mặc định) hoặc tiếng Việt. Đổi ở màn hình chính (phím `g`) hoặc
+  `uv run livetrans config --ui-language vi`.
 
 ## Trạng thái
 
@@ -73,7 +77,8 @@ uv run livetrans batch ~/Movies --to text,speech --target vi --pick --download
 - [x] Batch (macOS + Windows): phụ đề / âm thanh → .srt, thuyết minh, .mkv; tiếp tục khi bị ngắt
 - [x] Live: âm thanh hệ thống (Windows WASAPI, macOS ScreenCaptureKit) / OCR màn hình → overlay, thuyết minh
 - [x] Benchmark model; CI (ruff, mypy, pytest trên macOS + Windows)
-- [x] Giao diện terminal (Textual): dịch video, dịch trực tiếp, quản lý model
+- [x] Giao diện terminal (Textual): dịch video, dịch trực tiếp, quản lý model; tiếng Anh / tiếng Việt
+- [x] Văn phong dịch: tự nhiên / phóng khoáng (giữ chửi thề) / lịch sự
 - [x] Chạy thật trên M1: Hy-MT3-7B, Whisper turbo, VieNeu (số đo trong docs/latency.md)
 - [ ] Chạy thật trên 940MX; chạy thật chế độ live
 - [ ] Thuyết minh Anh/Nhật/Trung; Cohere Nano GGUF; extension trình duyệt cho phim có DRM

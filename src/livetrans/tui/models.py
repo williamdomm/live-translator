@@ -12,30 +12,31 @@ from textual.screen import Screen
 from textual.widgets import Button, DataTable, Footer, Header, Label, RichLog
 
 from livetrans.config.catalog import CANDIDATES
+from livetrans.i18n import _
 from livetrans.tui.status import cached_repos, download, free_gb, is_downloaded, profile_models
 
 
 class ModelsScreen(Screen[None]):
     BINDINGS: ClassVar[list[BindingType]] = [
-        Binding("escape", "app.pop_screen", "Quay lại"),
-        Binding("d", "download", "Tải model đang chọn"),
-        Binding("f5", "refresh", "Làm mới"),
+        Binding("escape", "app.pop_screen", _("Back")),
+        Binding("d", "download", _("Download selected model")),
+        Binding("f5", "refresh", _("Refresh")),
     ]
 
     def compose(self) -> ComposeResult:
         yield Header(show_clock=True)
         yield Label(id="models-info", classes="section-title")
-        yield Label("★ = cấu hình máy này dùng · chọn một dòng rồi bấm Tải", classes="hint")
+        yield Label(_("★ = used by this machine's profile · select a row, then Download"), classes="hint")
         yield DataTable(id="models-table", cursor_type="row", zebra_stripes=True)
         with Horizontal(classes="buttons"):
-            yield Button("⬇ Tải model đang chọn", id="download", variant="primary")
-            yield Button("Làm mới", id="refresh")
+            yield Button("⬇ " + _("Download selected model"), id="download", variant="primary")
+            yield Button(_("Refresh"), id="refresh")
         yield RichLog(id="models-log", markup=True, wrap=True)
         yield Footer()
 
     def on_mount(self) -> None:
         self.query_one("#models-table", DataTable).add_columns(
-            "", "Model", "Việc", "MB", "Giấy phép", "Trạng thái", "Ghi chú"
+            "", "Model", _("Task"), "MB", _("License"), _("Status"), _("Notes")
         )
         self.action_refresh()
 
@@ -47,7 +48,7 @@ class ModelsScreen(Screen[None]):
         table = self.query_one("#models-table", DataTable)
         table.clear()
         for c in sorted(CANDIDATES.values(), key=lambda c: (c.name not in wanted, c.stage, c.name)):
-            state = "[green]✓ đã tải[/]" if is_downloaded(c, cached) else "[dim]– chưa tải[/]"
+            state = _("[green]✓ downloaded[/]") if is_downloaded(c, cached) else _("[dim]– not downloaded[/]")
             table.add_row(
                 "★" if c.name in wanted else "",
                 c.name,
@@ -59,7 +60,9 @@ class ModelsScreen(Screen[None]):
                 key=c.name,
             )
         self.query_one("#models-info", Label).update(
-            f"Model · cấu hình {profile.name} · ổ đĩa trống {free_gb():.1f} GB"
+            _("Models · profile {profile} · free disk {free:.1f} GB").format(
+                profile=profile.name, free=free_gb()
+            )
         )
 
     @on(Button.Pressed, "#download")
@@ -71,9 +74,14 @@ class ModelsScreen(Screen[None]):
         c = CANDIDATES[name]
         need = c.size_mb / 1000 * 1.1
         if free_gb() < need + 1:
-            self.notify(f"Không đủ chỗ: cần ~{need:.1f} GB, còn {free_gb():.1f} GB", severity="error")
+            self.notify(
+                _("Not enough space: needs ~{need:.1f} GB, {free:.1f} GB free").format(
+                    need=need, free=free_gb()
+                ),
+                severity="error",
+            )
             return
-        self._log(f"Đang tải [b]{name}[/b] (~{c.size_mb} MB)…")
+        self._log(_("Downloading [b]{name}[/b] (~{size} MB)…").format(name=name, size=c.size_mb))
         self._download(name)
 
     @work(thread=True, group="download")
@@ -82,7 +90,9 @@ class ModelsScreen(Screen[None]):
         try:
             where = download(CANDIDATES[name], profile)
         except Exception as exc:  # network / disk errors are shown, not raised
-            self.app.call_from_thread(self._log, f"[red]Không tải được {name}:[/] {exc}")
+            self.app.call_from_thread(
+                self._log, _("[red]Could not download {name}:[/] {error}").format(name=name, error=exc)
+            )
             return
         self.app.call_from_thread(self._log, f"[green]✓[/] {name} → {where}")
         self.app.call_from_thread(self.action_refresh)

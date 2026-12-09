@@ -14,6 +14,14 @@ class Lang(StrEnum):
     ZH = "zh"
 
 
+class Style(StrEnum):
+    """Register of the translation."""
+
+    NATURAL = "natural"  # natural spoken language, the model's own judgement
+    UNCENSORED = "uncensored"  # keep tone and emotion; profanity and slang stay as strong as the original
+    CLEAN = "clean"  # family-friendly: meaning and emotion kept, profanity toned down
+
+
 def now() -> float:
     """Monotonic clock used for every latency timestamp."""
     return time.perf_counter()

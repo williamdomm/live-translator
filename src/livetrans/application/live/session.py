@@ -20,7 +20,7 @@ from livetrans.application.live.pipeline import Pipeline
 from livetrans.config.catalog import CANDIDATES, resolve
 from livetrans.config.profiles import Profile, live_model
 from livetrans.domain.context import ContextManager, MemoryWorker, SentenceMerger
-from livetrans.domain.types import Lang
+from livetrans.domain.types import Lang, Style
 from livetrans.errors import ModelNotAvailableError, UnsupportedError
 
 log = logging.getLogger(__name__)
@@ -35,6 +35,7 @@ class LiveOptions:
     show_source: bool = False
     allow_download: bool = False
     log_dir: Path = Path("logs")
+    style: Style = Style.NATURAL
 
 
 def _check(opts: LiveOptions) -> None:
@@ -96,7 +97,12 @@ def make_segmenter(
 
 
 def make_translators(
-    profile: Profile, allow_download: bool, log_dir: Path, stack: ExitStack, drafts: bool = True
+    profile: Profile,
+    allow_download: bool,
+    log_dir: Path,
+    stack: ExitStack,
+    drafts: bool = True,
+    style: Style = Style.NATURAL,
 ) -> tuple[LlamaTranslator, LlamaTranslator | None]:
     """Final translator (speculative decoding when the profile has a draft model) and the fast
     translator for drafts of unfinished sentences (its own small server on the Mac; the main 1.8B
@@ -105,7 +111,7 @@ def make_translators(
 
     mt = CANDIDATES[live_model(profile)]
     main = stack.enter_context(translation_server(profile, allow_download, log_dir, live=True))
-    translator = LlamaTranslator(main.base_url, mt.prompt)
+    translator = LlamaTranslator(main.base_url, mt.prompt, style=style)
     if not drafts or profile.live_partials_s is None:
         return translator, None
     server = draft_server(profile, allow_download, log_dir)
@@ -113,7 +119,7 @@ def make_translators(
         return translator, translator
     assert profile.live_draft_mt is not None
     return translator, LlamaTranslator(
-        stack.enter_context(server).base_url, CANDIDATES[profile.live_draft_mt].prompt
+        stack.enter_context(server).base_url, CANDIDATES[profile.live_draft_mt].prompt, style=style
     )
 
 
@@ -166,7 +172,7 @@ async def _build(opts: LiveOptions, profile: Profile, stack: ExitStack) -> None:
         segmenter = make_segmenter(profile, opts.allow_download, opts.source_lang, gate)
 
     translator, draft = make_translators(
-        profile, opts.allow_download, opts.log_dir, stack, drafts=text_source is None
+        profile, opts.allow_download, opts.log_dir, stack, drafts=text_source is None, style=opts.style
     )
     text_sinks: list[Any] = []
     if "text" in opts.outputs:

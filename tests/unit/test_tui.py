@@ -65,7 +65,9 @@ async def test_batch_screen_adds_videos_and_validates_options(tmp_path):
 
 
 def test_live_command_line():
-    cmd = live_command("screen", "vi", ["text", "speech"], show_source=True, download=False)
+    cmd = live_command(
+        "screen", "vi", ["text", "speech"], show_source=True, download=False, style="uncensored"
+    )
     assert cmd[1:] == [
         "-m",
         "livetrans",
@@ -76,6 +78,8 @@ def test_live_command_line():
         "text,speech",
         "--target",
         "vi",
+        "--style",
+        "uncensored",
         "--show-source",
     ]
 

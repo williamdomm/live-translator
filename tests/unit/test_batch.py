@@ -90,7 +90,7 @@ def test_plan_prefers_text_subs_and_reuses_target(tmp_path):
         fake_probe([*V, (2, "subtitle", "subrip", "eng"), (3, "subtitle", "subrip", "vie")]),
     )
     assert plan.source == "sidecar" and plan.est_lines == 3
-    assert plan.existing_target == ("stream", 3) and any("dùng lại" in n for n in plan.notes)
+    assert plan.existing_target == ("stream", 3) and any("reusing" in n for n in plan.notes)
 
 
 def test_plan_falls_back_to_audio_when_subs_are_images(tmp_path):
@@ -102,7 +102,7 @@ def test_plan_falls_back_to_audio_when_subs_are_images(tmp_path):
         PROFILES["mac-m1"],
         fake_probe([*V, (2, "subtitle", "hdmv_pgs_subtitle", "eng")], duration=3600),
     )
-    assert plan.source == "audio" and any("dạng ảnh" in n for n in plan.notes)
+    assert plan.source == "audio" and any("image subtitles" in n for n in plan.notes)
     assert plan.est_s > 0
 
 
@@ -229,6 +229,25 @@ async def test_short_line_that_drifts_to_the_next_line_is_retried_without_lookah
     out = await translate_cues(cues, Lang.EN, Lang.VI, mt, lookahead=1)
     assert out[0].translation == "[Star Wars]"
     assert mt.calls[0] == ("Captain, we have to abort!",) and mt.calls[1] == ()
+
+
+async def test_line_that_copies_an_earlier_translation_is_retried_on_its_own():
+    class Copycat:
+        def __init__(self):
+            self.contexts = []
+
+        async def translate(self, seg, target, ctx):
+            self.contexts.append(len(ctx.lines))
+            if seg.text == "Holy shit, we're so fucked." and ctx.lines:
+                yield ctx.lines[0].translation  # repeats line 1 instead of translating line 2
+            else:
+                yield f"[{seg.text}]"
+
+    mt = Copycat()
+    cues = [Cue(0, 1, "Shut up!"), Cue(5, 6, "Holy shit, we're so fucked.")]
+    out = await translate_cues(cues, Lang.EN, Lang.VI, mt, lookahead=0)
+    assert out[1].translation == "[Holy shit, we're so fucked.]"
+    assert mt.contexts == [0, 1, 0]
 
 
 def test_whisper_segment_filter():

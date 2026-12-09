@@ -1,13 +1,33 @@
-"""Application settings from environment variables (LIVETRANS_*) or a .env file."""
+"""Application settings.
+
+Precedence: environment variables (LIVETRANS_*) > a .env file > the user's saved preferences
+(`settings.json` in the OS config folder, written by the UI and `livetrans config`) > defaults.
+"""
 
 from __future__ import annotations
 
+import json
 from functools import lru_cache
 from pathlib import Path
+from typing import Any, Literal
 
 import platformdirs
 from pydantic import Field
-from pydantic_settings import BaseSettings, SettingsConfigDict
+from pydantic_settings import (
+    BaseSettings,
+    JsonConfigSettingsSource,
+    PydanticBaseSettingsSource,
+    SettingsConfigDict,
+)
+
+from livetrans.domain.types import Style
+
+UiLanguage = Literal["en", "vi"]
+SAVED_KEYS = ("ui_language", "style")  # what the user can change from the app
+
+
+def prefs_file() -> Path:
+    return Path(platformdirs.user_config_dir("livetrans", appauthor=False)) / "settings.json"
 
 
 class Settings(BaseSettings):
@@ -20,8 +40,37 @@ class Settings(BaseSettings):
     profile: str | None = Field(default=None, description="Hardware profile; default chosen by OS.")
     llama_server: str = Field(default="llama-server", description="llama.cpp server executable.")
     log_level: str = "INFO"
+    ui_language: UiLanguage = Field(default="en", description="Language of the app itself.")
+    style: Style = Field(default=Style.NATURAL, description="Register of the translations.")
+
+    @classmethod
+    def settings_customise_sources(
+        cls,
+        settings_cls: type[BaseSettings],
+        init_settings: PydanticBaseSettingsSource,
+        env_settings: PydanticBaseSettingsSource,
+        dotenv_settings: PydanticBaseSettingsSource,
+        file_secret_settings: PydanticBaseSettingsSource,
+    ) -> tuple[PydanticBaseSettingsSource, ...]:
+        saved = JsonConfigSettingsSource(settings_cls, json_file=prefs_file())
+        return init_settings, env_settings, dotenv_settings, saved, file_secret_settings
 
 
 @lru_cache(maxsize=1)
 def get_settings() -> Settings:
     return Settings()
+
+
+def save_preferences(**changes: Any) -> Settings:
+    """Persist user-changeable settings (ui_language, style) and return the reloaded settings."""
+    unknown = set(changes) - set(SAVED_KEYS)
+    if unknown:
+        raise ValueError(f"not a saved preference: {', '.join(sorted(unknown))}")
+    Settings.model_validate({**get_settings().model_dump(), **changes})  # reject bad values first
+    path = prefs_file()
+    current = json.loads(path.read_text(encoding="utf-8")) if path.exists() else {}
+    current.update({k: str(v) for k, v in changes.items()})
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(json.dumps(current, indent=2, ensure_ascii=False), encoding="utf-8")
+    get_settings.cache_clear()
+    return get_settings()

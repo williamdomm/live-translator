@@ -131,3 +131,19 @@ Screen {
     height: 1fr;
     border: round $primary;
 }
+
+#ui-language-row {
+    height: auto;
+    width: 100%;
+    align: center middle;
+}
+#ui-language-row Label {
+    padding: 1 1 0 0;
+}
+#ui-language {
+    width: 26;
+}
+
+#ui-language-row {
+    margin-bottom: 1;
+}

@@ -24,6 +24,7 @@ dependencies = [
     "huggingface-hub>=0.26",     # model downloads
     "numpy>=2.2",
     "textual>=8.0",              # interactive terminal UI (`livetrans ui`)
+    "babel>=2.17",               # gettext catalogs for the app's own text (English / Vietnamese)
 ]
 
 [project.optional-dependencies]

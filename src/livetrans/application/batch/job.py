@@ -32,8 +32,9 @@ from livetrans.application.batch.discover import sidecar_subtitles
 from livetrans.application.batch.translate import merge_cues, translate_cues
 from livetrans.config.profiles import Profile
 from livetrans.domain.text import detect_lang
-from livetrans.domain.types import Lang
+from livetrans.domain.types import Lang, Style
 from livetrans.errors import MediaError
+from livetrans.i18n import _
 
 Log = Callable[[str], None]
 Step = Callable[[str, int, int], None]  # (stage, done, total) for progress bars; may raise to cancel
@@ -50,6 +51,7 @@ class BatchOptions:
     bilingual: bool = False  # SRT with the original line under the translation
     mux: bool = True  # also write <video>.<lang>.mkv with the new tracks
     scene_detect: bool = False  # PySceneDetect cuts reset the context (needs the 'scenes' extra)
+    style: Style = Style.NATURAL  # must match the Engines' translator; part of the cached step's name
 
 
 @dataclass
@@ -67,16 +69,20 @@ class Plan:
     def describe(self) -> str:
         ref = self.source_ref
         src = {
-            "sidecar": f"phụ đề kèm theo ({ref.name if isinstance(ref, Path) else ref})",
-            "stream": f"phụ đề trong video (track #{self.source_ref})",
-            "audio": "âm thanh → nhận dạng giọng nói",
+            "sidecar": _("sidecar subtitles ({name})").format(
+                name=ref.name if isinstance(ref, Path) else ref
+            ),
+            "stream": _("subtitles in the video (track #{n})").format(n=self.source_ref),
+            "audio": _("audio → speech recognition"),
         }[self.source]
-        lang = self.source_lang.value if self.source_lang else "tự nhận"
+        lang = self.source_lang.value if self.source_lang else _("detect")
         mins = self.info.duration / 60
         lines = [
-            f"{self.video.name}  ({mins:.0f} phút)",
-            f"   nguồn: {src}, ngôn ngữ: {lang}",
-            f"   ~{self.est_lines} câu, ước tính thô ~{self.est_s / 60:.0f} phút xử lý",
+            _("{name}  ({m:.0f} min)").format(name=self.video.name, m=mins),
+            _("   source: {src}, language: {lang}").format(src=src, lang=lang),
+            _("   ~{lines} lines, rough estimate ~{m:.0f} min of processing").format(
+                lines=self.est_lines, m=self.est_s / 60
+            ),
         ]
         return "\n".join(lines + [f"   ! {n}" for n in self.notes])
 
@@ -136,13 +142,18 @@ def plan_video(
     elif info.of("audio"):
         kind, ref, lang = "audio", None, opts.source
         if image_subs:
-            notes.append("phụ đề trong video là dạng ảnh (PGS/VobSub), chưa đọc được → dùng âm thanh")
+            notes.append(_("image subtitles in the video (PGS/VobSub) can't be read yet → using the audio"))
     else:
         raise MediaError(f"{video.name}: no subtitles and no audio track")
     if existing and not opts.force:
-        notes.append(f"đã có phụ đề {opts.target.value}: dùng lại thay vì dịch (thêm --force để dịch lại)")
+        notes.append(
+            _(
+                "{lang} subtitles already exist: reusing them instead of translating "
+                "(add --force to translate again)"
+            ).format(lang=opts.target.value)
+        )
     if lang is opts.target:
-        notes.append("nguồn đã cùng ngôn ngữ đích")
+        notes.append(_("source is already in the target language"))
     plan = Plan(video, info, kind, ref, lang, existing, notes=notes)
     _estimate(plan, opts, profile)
     return plan
@@ -181,13 +192,13 @@ class _Job:
         plan, src_json = self.plan, self.work / "source.json"
         if src_json.exists() and not self.opts.force:
             cues = load_json(src_json)
-            self.log(f"  nguồn: dùng lại {len(cues)} câu đã có")
+            self.log(_("  source: reusing {n} existing lines").format(n=len(cues)))
             return cues
         if plan.source == "audio":
             wav = self.work / "audio16k.wav"
-            self.log("  tách âm thanh…")
+            self.log(_("  extracting audio…"))
             media.extract_audio(plan.video, wav)
-            self.log("  nhận dạng giọng nói (lâu nhất ở bước này)…")
+            self.log(_("  speech recognition (the slowest step)…"))
             segs, detected = self.engines.transcriber().transcribe_segments(
                 str(wav), plan.source_lang.value if plan.source_lang else None
             )
@@ -204,16 +215,25 @@ class _Job:
         if self.plan.existing_target and not self.opts.force:
             kind, ref = self.plan.existing_target
             reused = [Cue(c.start, c.end, c.text, c.text) for c in self.read_track(kind, ref, "target")]
-            self.log(f"  dùng phụ đề {self.target.value} có sẵn ({len(reused)} câu)")
+            self.log(
+                _("  using existing {lang} subtitles ({n} lines)").format(
+                    lang=self.target.value, n=len(reused)
+                )
+            )
             return reused
         if src_lang is self.target:
             return [Cue(c.start, c.end, c.text, c.text, c.speaker) for c in cues]
 
-        tr_json = self.work / f"translated.{self.target.value}.json"
+        suffix = "" if self.opts.style is Style.NATURAL else f".{self.opts.style.value}"
+        tr_json = self.work / f"translated.{self.target.value}{suffix}.json"
         merged = merge_cues(cues, src_lang)
         done = load_json(tr_json) if tr_json.exists() and not self.opts.force else []
         if done:
-            self.log(f"  tiếp tục dịch từ câu {sum(1 for d in done if d.translation) + 1}/{len(merged)}")
+            self.log(
+                _("  resuming translation at line {i}/{n}").format(
+                    i=sum(1 for d in done if d.translation) + 1, n=len(merged)
+                )
+            )
         started, first_new = time.perf_counter(), len(done)
 
         def progress(rows: list[Cue]) -> None:
@@ -221,13 +241,17 @@ class _Job:
             if (n_new := len(rows) - first_new) > 0:
                 per = (time.perf_counter() - started) / n_new
                 left = (len(merged) - len(rows)) * per
-                self.log(f"  dịch {len(rows)}/{len(merged)}  (~{per:.1f} s/câu, còn ~{left / 60:.0f} phút)")
+                self.log(
+                    _("  translated {done}/{n}  (~{per:.1f} s/line, ~{left:.0f} min left)").format(
+                        done=len(rows), n=len(merged), per=per, left=left / 60
+                    )
+                )
 
         cuts: list[float] = []
         if self.opts.scene_detect:
             from livetrans.adapters.media.scenes import scene_starts
 
-            self.log("  dò chuyển cảnh…")
+            self.log(_("  detecting scene cuts…"))
             cuts = scene_starts(self.plan.video)
         translated = await translate_cues(
             merged,
@@ -258,10 +282,10 @@ class _Job:
 
         voice = self.work / f"voiceover.{self.target.value}.m4a"
         if voice.exists() and not self.opts.force:
-            self.log("  thuyết minh: dùng lại bản đã có")
+            self.log(_("  voice-over: reusing the existing one"))
             return voice
         synth = self.engines.synth(self.target)
-        self.log("  tạo giọng thuyết minh…")
+        self.log(_("  generating the voice-over…"))
         track, stats = build_dub(
             translated,
             synth,
@@ -273,8 +297,10 @@ class _Job:
         sf.write(dub_wav, track, synth.sample_rate)
         media.mix_voice_over(self.plan.video, dub_wav, voice)
         self.log(
-            f"  thuyết minh: {stats.lines} câu, {stats.sped_up} câu phải đọc nhanh hơn "
-            f"(tối đa x{stats.max_speed:.2f}), lấn sang câu sau tổng {stats.overflow_s:.1f} s"
+            _(
+                "  voice-over: {lines} lines, {fast} read faster (up to x{speed:.2f}), "
+                "{over:.1f} s spilling into the next line in total"
+            ).format(lines=stats.lines, fast=stats.sped_up, speed=stats.max_speed, over=stats.overflow_s)
         )
         return voice
 
@@ -295,7 +321,7 @@ async def run_video(
     if not cues:
         raise MediaError(f"{plan.video.name}: no dialogue found")
     src_lang = plan.source_lang or detect_lang(" ".join(c.text for c in cues[:60]))
-    log(f"  {len(cues)} câu, ngôn ngữ nguồn: {src_lang.value}")
+    log(_("  {n} lines, source language: {lang}").format(n=len(cues), lang=src_lang.value))
     translated = await job.translate(cues, src_lang)
 
     outputs: dict[str, Path] = {}
@@ -315,5 +341,5 @@ async def run_video(
         )
         outputs["video"] = mkv
         log(f"  → {mkv.name}")
-    log(f"  xong sau {(time.perf_counter() - t0) / 60:.1f} phút")
+    log(_("  done in {m:.1f} min").format(m=(time.perf_counter() - t0) / 60))
     return outputs
