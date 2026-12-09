@@ -1,13 +1,15 @@
 """Whisper speech recognition: mlx-whisper on Apple Silicon, faster-whisper (CTranslate2) elsewhere.
 
-Both implement the three STT ports: a live utterance (array), a whole file with timestamps (batch) and
-a file to plain text (benchmark).
+Both implement the three STT ports: a live utterance (array), a whole file with timestamps (batch, read
+in ~10-minute pieces to bound memory: see pieces.py) and a file to plain text (benchmark).
 """
 
 from __future__ import annotations
 
+import re
 from typing import Any
 
+from livetrans.adapters.stt.pieces import transcribe_in_pieces
 from livetrans.domain.ports import FloatArray, TimedText
 
 NO_SPEECH_MAX = 0.6  # drop segments Whisper itself thinks are not speech (music, effects)
@@ -17,11 +19,21 @@ AVG_LOGPROB_MIN = -1.0
 COMPRESSION_MAX = 2.4
 
 
-def keep_segment(no_speech_prob: float, avg_logprob: float, compression_ratio: float) -> bool:
+# Credits Whisper learned from subtitle files and writes over music or silence, often confidently enough
+# to pass the thresholds ("Transcribed by ESO. Translated by —" appeared at the end of a quiet stretch).
+_CREDITS = re.compile(
+    r"^\W*((transcri|subtit|caption|translat|sync)\w*\s+(by|from)\b|thanks? (you )?for watching|"
+    r"please subscribe|amara\.org|字幕|ご視聴ありがとう)",
+    re.IGNORECASE,
+)
+
+
+def keep_segment(no_speech_prob: float, avg_logprob: float, compression_ratio: float, text: str = "") -> bool:
     return (
         no_speech_prob < NO_SPEECH_MAX
         and avg_logprob > AVG_LOGPROB_MIN
         and compression_ratio < COMPRESSION_MAX
+        and not _CREDITS.search(text)
     )
 
 
@@ -81,13 +93,23 @@ class MlxWhisper:
         return str(self._run(path, language).get("text", "")).strip()
 
     def transcribe_segments(self, path: str, language: str | None) -> tuple[list[TimedText], str | None]:
-        r = self._run(path, language)
+        return transcribe_in_pieces(path, self._timed, language)
+
+    def _timed(self, audio: FloatArray, language: str | None) -> tuple[list[TimedText], str | None]:
+        import mlx.core as mx
+
+        r = self._run(audio, language)
+        # MLX keeps freed buffers for reuse; across 10-minute pieces that cache grew by ~0.5 GB per piece
+        mx.clear_cache()
         segs = [
             (float(s["start"]), float(s["end"]), s["text"].strip())
             for s in r.get("segments", [])
             if s.get("text", "").strip()
             and keep_segment(
-                s.get("no_speech_prob", 0), s.get("avg_logprob", 0), s.get("compression_ratio", 1)
+                s.get("no_speech_prob", 0),
+                s.get("avg_logprob", 0),
+                s.get("compression_ratio", 1),
+                s["text"],
             )
         ]
         return segs, r.get("language")
@@ -120,12 +142,16 @@ class FasterWhisper:
         return " ".join(s.text.strip() for s in segs)
 
     def transcribe_segments(self, path: str, language: str | None) -> tuple[list[TimedText], str | None]:
-        segs, info = self._segments(path, language, vad=True)
+        return transcribe_in_pieces(path, self._timed, language)
+
+    def _timed(self, audio: FloatArray, language: str | None) -> tuple[list[TimedText], str | None]:
+        segs, info = self._segments(audio, language, vad=True)
         return (
             [
                 (float(s.start), float(s.end), s.text.strip())
                 for s in segs
-                if s.text.strip() and keep_segment(s.no_speech_prob, s.avg_logprob, s.compression_ratio)
+                if s.text.strip()
+                and keep_segment(s.no_speech_prob, s.avg_logprob, s.compression_ratio, s.text)
             ],
             info.language,
         )
