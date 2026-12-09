@@ -7,6 +7,7 @@ allow_download=True (the CLI's --download flag).
 from __future__ import annotations
 
 import os
+from pathlib import Path
 from typing import Literal
 
 from pydantic import BaseModel, ConfigDict
@@ -81,6 +82,16 @@ _ALL = [
         note="Mac live + batch",
     ),
     Candidate(
+        name="whisper-small-mlx",
+        stage="stt",
+        backend="mlx-whisper",
+        repo="mlx-community/whisper-small-mlx",
+        size_mb=481,
+        license="MIT",
+        platforms=("darwin",),
+        note="candidate for faster live STT on the Mac",
+    ),
+    Candidate(
         name="whisper-turbo-ct2",
         stage="stt",
         backend="faster-whisper",
@@ -105,7 +116,7 @@ _ALL = [
         repo="CohereLabs/cohere-transcribe-2.0-nano",
         size_mb=915,
         license="Apache-2.0",
-        note="transformers; benchmark only",
+        note="live STT (macOS GPU / Windows CPU): no 30 s window, vi/en/ja/zh",
     ),
     Candidate(
         name="cohere-nano-gguf",
@@ -141,13 +152,24 @@ _ALL = [
 CANDIDATES: dict[str, Candidate] = {c.name: c for c in _ALL}
 
 
+def repo_folder(c: Candidate) -> Path:
+    """`<models dir>/<owner>--<name>`: where a whole repo may be placed instead of the HF cache."""
+    return get_settings().models_dir / c.repo.replace("/", "--")
+
+
 def resolve(c: Candidate, allow_download: bool) -> str:
-    """Return a local path (single-file models) or a repo id (library-managed models)."""
+    """Return a local path (single files, or a whole repo placed in the models folder) or a repo id
+    (library-managed models, fetched into the Hugging Face cache)."""
+    # Xet transfers stalled repeatedly on a slow connection; plain HTTP resumes reliably.
+    os.environ.setdefault("HF_HUB_DISABLE_XET", "1")
+    models_dir = get_settings().models_dir
     if c.file is None:
+        folder = repo_folder(c)
+        if (folder / "config.json").exists():  # e.g. fetched with a resumable downloader
+            return str(folder)
         if not allow_download:
             os.environ["HF_HUB_OFFLINE"] = "1"  # make HF-based libraries fail instead of fetching
         return c.repo
-    models_dir = get_settings().models_dir
     local = models_dir / c.file
     if local.exists():
         return str(local)

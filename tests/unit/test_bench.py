@@ -113,3 +113,20 @@ async def test_mt_rows_merges_split_sentences_and_joins_refs():
     assert rows[2]["text"] == "You always say that and you never mean it."
     assert rows[-1]["text"] == "如果你今天不来，我们就分手。"
     assert rows[0]["ref"].startswith("Nếu anh") and rows[0]["chrf"] is not None
+
+
+def test_resolve_prefers_a_repo_placed_in_the_models_folder(tmp_path, monkeypatch):
+    from livetrans.config.catalog import repo_folder, resolve
+    from livetrans.config.settings import get_settings
+
+    monkeypatch.setenv("LIVETRANS_MODELS_DIR", str(tmp_path))
+    get_settings.cache_clear()
+    try:
+        c = CANDIDATES["cohere-nano"]
+        assert resolve(c, allow_download=True) == c.repo  # not placed: library fetches it
+        folder = repo_folder(c)
+        folder.mkdir(parents=True)
+        (folder / "config.json").write_text("{}", encoding="utf-8")
+        assert resolve(c, allow_download=False) == str(folder)
+    finally:
+        get_settings.cache_clear()

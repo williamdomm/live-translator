@@ -1,11 +1,12 @@
 import pytest
 
 from livetrans.adapters.media import ffmpeg as media
-from livetrans.adapters.media.subtitles import Cue, detect_lang, parse_subtitles, read_subtitles, write_srt
+from livetrans.adapters.media.subtitles import Cue, parse_subtitles, read_subtitles, write_srt
 from livetrans.application.batch.discover import find_videos, parse_selection, sidecar_subtitles
 from livetrans.application.batch.job import BatchOptions, plan_video, run_video
 from livetrans.application.batch.translate import merge_cues, translate_cues
 from livetrans.config.profiles import PROFILES
+from livetrans.domain.text import detect_lang
 from livetrans.domain.types import Lang
 from livetrans.testing.fakes import FakeTranslator
 

@@ -1,7 +1,7 @@
 # Cài đặt trên Windows (laptop GeForce 940MX)
 
 Cùng một code chạy trên Windows và macOS. Khác biệt nằm ở profile `win-940mx` (tự chọn khi chạy trên Windows):
-Hy-MT3-1.8B trên GPU, Whisper (small cho live, turbo cho batch) trên CPU, VieNeu fp32.
+Hy-MT3-1.8B trên GPU, nhận dạng giọng nói trên CPU (live: Cohere Transcribe 2 Nano, batch: Whisper turbo), VieNeu fp32.
 
 ## 1. Công cụ
 
@@ -22,7 +22,7 @@ giải nén và thêm thư mục vào PATH.
 ```powershell
 git clone https://github.com/williamdomm/live-translator.git
 cd live-translator
-uv sync --extra batch --extra live --extra live-windows --extra stt-cpu --extra ocr-onnx --extra tts
+uv sync --extra batch --extra live --extra live-windows --extra stt-cpu --extra stt-cohere --extra ocr-onnx --extra tts
 ```
 
 ## 3. Chế độ live

@@ -5,7 +5,7 @@ from __future__ import annotations
 import shutil
 from pathlib import Path
 
-from livetrans.config.catalog import Candidate, resolve
+from livetrans.config.catalog import Candidate, repo_folder, resolve
 from livetrans.config.profiles import Profile
 from livetrans.config.settings import get_settings
 
@@ -29,7 +29,7 @@ def cached_repos() -> set[str]:
 def is_downloaded(c: Candidate, cached: set[str]) -> bool:
     if c.file:
         return (get_settings().models_dir / c.file).exists()
-    return c.repo in cached
+    return c.repo in cached or (repo_folder(c) / "config.json").exists()
 
 
 def profile_models(profile: Profile) -> set[str]:

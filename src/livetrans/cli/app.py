@@ -268,6 +268,8 @@ def bench_stt(
     models: str,
     clips: Path = BENCH_DATA / "stt_clips.jsonl",
     isolate: bool = False,
+    device: Annotated[str | None, typer.Option(help="e.g. cpu, to approximate a GPU-less laptop.")] = None,
+    detect: Annotated[bool, typer.Option(help="Let the model detect the language, like live mode.")] = False,
     out: Path | None = None,
     download: bool = False,
 ) -> None:
@@ -276,7 +278,7 @@ def bench_stt(
 
     dest = _bench_out(out)
     for name in _names(models, "stt"):
-        runners.run_stt(name, clips, dest, download, isolate=isolate)
+        runners.run_stt(name, clips, dest, download, isolate=isolate, device=device, detect=detect)
     console.print(report.write_report(dest).read_text(encoding="utf-8"))
 
 
@@ -336,6 +338,9 @@ def bench_live(
     partials: Annotated[bool, typer.Option(help="Drafts while speaking (off = previous behaviour).")] = True,
     profile: Annotated[str | None, typer.Option(help="Hardware profile (default by OS).")] = None,
     live_mt: Annotated[str | None, typer.Option(help="Override the live translation model.")] = None,
+    partials_every: Annotated[
+        float | None, typer.Option(help="Override: transcribe/draft every N s while speaking.")
+    ] = None,
     download: bool = False,
 ) -> None:
     """Live-mode latency on a recording: when does each sentence appear, and how long after speech?"""
@@ -346,6 +351,8 @@ def bench_live(
     prof = get_profile(profile)
     if live_mt:
         prof = prof.model_copy(update={"live_mt": live_mt})
+    if partials_every:
+        prof = prof.model_copy(update={"live_partials_s": partials_every})
     with tempfile.TemporaryDirectory() as tmp:
         audio = media
         if media.suffix.lower() not in (".wav", ".flac"):

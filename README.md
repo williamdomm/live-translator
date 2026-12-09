@@ -11,8 +11,8 @@ Model đang chọn (12/2026, theo số liệu công bố và đánh giá cộng 
 
 | | Mac M1 16GB | Windows 940MX |
 |---|---|---|
-| Nhận dạng giọng nói | Whisper large-v3-turbo (MLX) | live: Whisper small · batch: Whisper turbo (CTranslate2) |
-| Dịch | Hy-MT3-7B Q4 (llama-server) | Hy-MT3-1.8B Q4, prompt rút gọn |
+| Nhận dạng giọng nói | live: Cohere Transcribe 2 Nano (GPU) · batch: Whisper turbo (MLX) | live: Cohere Nano (CPU) · batch: Whisper turbo (CTranslate2) |
+| Dịch | batch: Hy-MT3-7B Q4 · live: Hy-MT3-1.8B Q4 (llama-server) | Hy-MT3-1.8B Q4, prompt rút gọn |
 | Thuyết minh tiếng Việt | VieNeu-TTS v3 Turbo int8 | VieNeu-TTS v3 Turbo fp32 |
 | OCR | Apple Vision | RapidOCR |
 
@@ -27,9 +27,9 @@ imageio-ffmpeg, không cần cài riêng.
 
 ```bash
 # macOS
-uv sync --extra batch --extra live --extra live-macos --extra stt-mlx --extra ocr-macos --extra tts
+uv sync --extra batch --extra live --extra live-macos --extra stt-mlx --extra stt-cohere --extra ocr-macos --extra tts
 # Windows
-uv sync --extra batch --extra live --extra live-windows --extra stt-cpu --extra ocr-onnx --extra tts
+uv sync --extra batch --extra live --extra live-windows --extra stt-cpu --extra stt-cohere --extra ocr-onnx --extra tts
 ```
 
 Model tải về lần đầu khi thêm `--download` (GGUF vào thư mục dữ liệu của hệ điều hành, đổi bằng

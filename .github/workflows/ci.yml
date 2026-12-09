@@ -24,7 +24,7 @@ jobs:
         with:
           enable-cache: true
       - name: Install
-        run: uv sync --locked --extra batch --extra bench --extra live --extra ocr-onnx
+        run: uv sync --locked --extra batch --extra bench --extra live --extra ocr-onnx --extra stt-cohere
       - name: Lint
         run: |
           uv run ruff check src tests

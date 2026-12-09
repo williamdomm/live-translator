@@ -18,6 +18,31 @@ llama.cpp build 12977 (Metal), Hy-MT3-7B Q4_K_M, 48 câu thoại mẫu (`bench/d
 Hệ quả: với 7B trên M1 thường, một dòng dịch xong sau ~2,8 s — ổn cho batch và TTT, chậm cho STT live.
 Hy-MT3-1.8B (sinh nhanh hơn ~4 lần) là ứng viên cho live nếu chấp nhận chất lượng thấp hơn; cần đo.
 
+## Nhận dạng giọng nói nhanh hơn cho live (09/12/2026)
+
+`livetrans bench stt --detect`, 67 đoạn (giọng đọc macOS cho en/vi/ja/zh + 8 đoạn giọng thật FLEURS từ repo
+Cohere), tự nhận ngôn ngữ như chế độ live. Lỗi = WER (en, vi) / CER (ja, zh).
+
+| Model | ms / đoạn (p50) | en | vi | ja | zh* | giọng thật |
+|---|---|---|---|---|---|---|
+| Whisper large-v3-turbo (MLX) | 2 581 | 2,8% | 8,0% | 6,2% | 20,0% | 10,3% |
+| Whisper small (MLX) | 581 | 3,9% | 14,7% | 8,6% | 126,7% | 21,7% |
+| **Cohere Transcribe 2 Nano (GPU Mac)** | **190** | 2,8% | **4,4%** | **4,3%** | 24,6% | **8,4%** |
+| Cohere Transcribe 2 Nano (CPU, ước cho Windows) | 869 | 2,8% | 4,4% | 4,3% | 24,6% | 8,4% |
+
+\* giọng tiếng Trung của macOS đọc kém nên cả hai model sai giống nhau; trên giọng thật Cohere ngang Whisper.
+Đoạn giọng thật lấy từ repo của Cohere, có thể thiên vị cho Cohere.
+
+Live trên phim (150 s Tears of Steel), bản dịch cuối sau khi nói xong p50 / max:
+
+| STT + dịch | không bản nháp | có bản nháp (0,8 s) |
+|---|---|---|
+| Whisper turbo + Hy-MT3-1.8B | 4,3 / 7,4 s | 5,7 / 15,2 s |
+| **Cohere Nano + Hy-MT3-1.8B** | 1,8 / 5,6 s | **1,4 / 6,9 s** — bản dịch đầu tiên 1,9 s sau khi *bắt đầu* nói |
+| Cohere Nano + Hy-MT3-7B | 4,4 / 14,5 s | — |
+
+Mặc định mới cho live: Cohere Nano (Mac: GPU, Windows: CPU) + Hy-MT3-1.8B; bản nháp bật trên Mac.
+
 ## Chế độ live đo thật trên M1 (09/12/2026)
 
 `livetrans bench live` phát 150 s đầu của Tears of Steel theo thời gian thực qua đúng pipeline live

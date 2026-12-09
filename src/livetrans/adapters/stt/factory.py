@@ -8,7 +8,7 @@ from livetrans.config.catalog import Candidate
 from livetrans.errors import UnsupportedError
 
 
-def load(c: Candidate, repo_or_path: str) -> Any:
+def load(c: Candidate, repo_or_path: str, device: str | None = None) -> Any:
     """Return an object implementing the STT ports its backend supports."""
     if c.backend == "mlx-whisper":
         from livetrans.adapters.stt.whisper import MlxWhisper
@@ -21,7 +21,7 @@ def load(c: Candidate, repo_or_path: str) -> Any:
     if c.backend == "cohere":
         from livetrans.adapters.stt.cohere import CohereTranscriber
 
-        return CohereTranscriber(repo_or_path)
+        return CohereTranscriber(repo_or_path, device=device)
     if c.backend == "crispasr":
         raise UnsupportedError(
             f"{c.name}: the GGUF runtime (CrispASR) is not wired yet; "

@@ -151,7 +151,18 @@ def _duration_s(path: str) -> float:
     return sf.info(path).duration
 
 
-def run_stt(name: str, clips_path: Path, out: Path, allow_download: bool, isolate: bool = False) -> Path:
+def run_stt(
+    name: str,
+    clips_path: Path,
+    out: Path,
+    allow_download: bool,
+    isolate: bool = False,
+    *,
+    device: str | None = None,
+    detect: bool = False,
+) -> Path:
+    """`device`: e.g. 'cpu' to approximate a GPU-less Windows laptop; `detect`: let the model find the
+    language (what live mode does) instead of passing the clip's language."""
     from livetrans.adapters.stt.factory import load
 
     c = CANDIDATES[name]
@@ -164,7 +175,7 @@ def run_stt(name: str, clips_path: Path, out: Path, allow_download: bool, isolat
         iso = CANDIDATES["inworld-isolator"]
         isolator = InworldIsolator(resolve(iso, allow_download))
     t0 = time.perf_counter()
-    model = load(c, resolve(c, allow_download))
+    model = load(c, resolve(c, allow_download), device=device)
     load_s = time.perf_counter() - t0
 
     rows = []
@@ -176,10 +187,21 @@ def run_stt(name: str, clips_path: Path, out: Path, allow_download: bool, isolat
                 clean = str(Path(tmp) / f"{i}.wav")
                 iso_stats = isolator.isolate_file(audio, clean)
                 audio = clean
-            if i == 0:
-                model.transcribe_file(audio, clip.get("lang"))  # warm-up
-            ts = time.perf_counter()
-            hyp = model.transcribe_file(audio, clip.get("lang"))
+            lang = None if detect else clip.get("lang")
+            detected = None
+            if hasattr(model, "transcribe_array"):  # the live-mode path: a 16 kHz array in memory
+                from livetrans.adapters.stt.whisper import load_audio_16k
+
+                samples = load_audio_16k(audio)
+                if i == 0:
+                    model.transcribe_array(samples, lang)  # warm-up
+                ts = time.perf_counter()
+                hyp, detected = model.transcribe_array(samples, lang)
+            else:
+                if i == 0:
+                    model.transcribe_file(audio, lang)  # warm-up
+                ts = time.perf_counter()
+                hyp = model.transcribe_file(audio, lang)
             took = time.perf_counter() - ts
             dur = _duration_s(audio)
             edits, n = error_units(hyp, clip.get("ref", ""), clip.get("lang") or "en")
@@ -189,6 +211,7 @@ def run_stt(name: str, clips_path: Path, out: Path, allow_download: bool, isolat
                     "lang": clip.get("lang"),
                     "ref": clip.get("ref"),
                     "hyp": hyp,
+                    "detected": detected,
                     "audio_s": round(dur, 2),
                     "compute_ms": round(took * 1000, 1),
                     "rtf": round(took / dur, 3) if dur else None,
@@ -197,7 +220,8 @@ def run_stt(name: str, clips_path: Path, out: Path, allow_download: bool, isolat
                     "isolator": iso_stats,
                 }
             )
-    stem = f"stt__{name}" + ("__isolated" if isolate else "")
+    stem = f"stt__{name}" + ("__isolated" if isolate else "") + (f"__{device}" if device else "")
+    stem += "__detect" if detect else ""
     _write(
         out,
         stem,

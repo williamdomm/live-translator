@@ -63,11 +63,6 @@ ocr-onnx = ["rapidocr>=3.0", "onnxruntime>=1.20"]
 tts = ["vieneu>=3.7"]
 bench = ["jiwer>=4.0", "sacrebleu>=2.5", "psutil>=6", "soundfile>=0.13"]
 
-[tool.uv]
-# Benchmark-only Cohere (transformers 5.x) and VieNeu may pin different transformers versions:
-# resolve them as alternatives instead of forcing one environment to satisfy both.
-conflicts = [[{ extra = "stt-cohere" }, { extra = "tts" }]]
-
 [project.scripts]
 livetrans = "livetrans.cli.app:main"
 

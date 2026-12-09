@@ -43,15 +43,18 @@ class Profile(BaseModel):
 PROFILES: dict[str, Profile] = {
     "mac-m1": Profile(
         name="mac-m1",
-        stt="whisper-turbo-mlx",
+        # Live STT: Cohere Transcribe 2 Nano (no 30 s window): 190 ms per line on the M1 GPU vs 2.6 s
+        # for Whisper turbo, and fewer errors on vi (4.4 vs 8.0 %) / ja (4.3 vs 6.2 %) (bench stt).
+        stt="cohere-nano",
         batch_stt="whisper-turbo-mlx",
         mt="hymt3-7b-q4",  # M1 8 GB: hymt3-1.8b-q4
         # Speculative decoding measured useless here: Hy-MT3-1.8B and -7B have different tokenizers
         # (llama.cpp refuses the pair) and n-gram speculation was slower (docs/latency.md).
-        # Live on an M1 (bench live, Tears of Steel): Whisper turbo + Hy-MT3-7B share one GPU and fell
-        # behind (final line 30 s+ late); Hy-MT3-1.8B keeps up: 4.3 s p50 after the line ends.
-        # Drafts while speaking cost an extra Whisper pass each (~1.4 s GPU) and made it worse (5.7 s),
-        # so they stay off here; enable live_partials_s on faster hardware.
+        # Live on an M1 (bench live, Tears of Steel, 150 s): Hy-MT3-7B shares the GPU and falls behind
+        # (4.4 s p50 / 14.5 s max after a line ends even with Cohere STT); Hy-MT3-1.8B keeps up.
+        # With Cohere STT, drafts while speaking pay off: first translation 1.9 s after speech starts
+        # (3.5 s without), final 1.4 s after it ends.
+        live_partials_s=0.8,
         live_mt="hymt3-1.8b-q4",
         live_draft_mt="hymt3-1.8b-q4",
         tts={"vi": "vieneu-v3-turbo"},
@@ -59,22 +62,25 @@ PROFILES: dict[str, Profile] = {
         ocr="apple-vision",
         memory_llm="qwen3-4b-q4",  # second llama-server; ~2.5 GB next to Hy-MT3-7B
         summary_every=20,
-        alternatives={"stt": ["cohere-nano"], "mt": ["hymt3-1.8b-q4", "qwen3-4b-q4"]},
+        alternatives={
+            "stt": ["whisper-turbo-mlx", "whisper-small-mlx"],
+            "mt": ["hymt3-1.8b-q4", "qwen3-4b-q4"],
+        },
         est_mt_s_per_line=3.0,  # measured: Hy-MT3-7B Q4 on an M1, ~2.8 s per line
         est_stt_rtf=0.1,
         est_tts_rtf=0.15,
     ),
     "win-940mx": Profile(
         name="win-940mx",
-        stt="whisper-small-ct2",  # live on a 2-core CPU; Cohere Nano GGUF once wired
+        stt="cohere-nano",  # CPU: 0.87 s per line on the M1's CPU; expect ~2x that on a 7th-gen i5
         batch_stt="whisper-turbo-ct2",  # offline: accuracy over speed
         mt="hymt3-1.8b-q4",  # llama-server, full offload to the 940MX; short prompt
-        live_partials_s=None,  # drafts while speaking measured slower even on the M1; CPU-only here
+        live_partials_s=None,  # STT runs on the CPU here: enable after measuring on the real laptop
         tts={"vi": "vieneu-v3-turbo"},
         tts_precision=None,  # 7th-gen Intel next to a 940MX has no VNNI -> fp32
         ocr="rapidocr",
         context_lines=(6, 12),  # shorter prompts: prefill is slow on the 940MX
-        alternatives={"stt": ["whisper-turbo-ct2", "cohere-nano"]},
+        alternatives={"stt": ["whisper-small-ct2", "whisper-turbo-ct2"]},
         est_mt_s_per_line=3.0,
         est_stt_rtf=1.0,
         est_tts_rtf=0.5,

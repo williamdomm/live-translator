@@ -21,7 +21,6 @@ from typing import Any
 from livetrans.adapters.media import ffmpeg as media
 from livetrans.adapters.media.subtitles import (
     Cue,
-    detect_lang,
     iso639_2,
     lang_from_tag,
     load_json,
@@ -32,6 +31,7 @@ from livetrans.adapters.media.subtitles import (
 from livetrans.application.batch.discover import sidecar_subtitles
 from livetrans.application.batch.translate import merge_cues, translate_cues
 from livetrans.config.profiles import Profile
+from livetrans.domain.text import detect_lang
 from livetrans.domain.types import Lang
 from livetrans.errors import MediaError
 
