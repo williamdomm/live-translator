@@ -30,7 +30,7 @@ def summarize(out: Path) -> str:
     if runs:
         hwinfo = runs[0][1].get("hardware", {})
         md += [
-            f"Máy: {hwinfo.get('chip')} · RAM {hwinfo.get('ram_gb')} GB · {hwinfo.get('platform')}"
+            f"Machine: {hwinfo.get('chip')} · RAM {hwinfo.get('ram_gb')} GB · {hwinfo.get('platform')}"
             + (f" · GPU {hwinfo['gpu']}" if hwinfo.get("gpu") else ""),
             "",
         ]
@@ -38,7 +38,7 @@ def summarize(out: Path) -> str:
     mt = [r for r in runs if r[1]["stage"] == "mt"]
     if mt:
         md += [
-            "## Dịch (MT)",
+            "## Translation (MT)",
             "",
             "| run | first token p50/p90 (ms) | full line p50/p90 (ms) | chrF | load (s) | server RSS (MB) |",
             "|---|---|---|---|---|---|",
@@ -52,12 +52,16 @@ def summarize(out: Path) -> str:
                 f"{_f(pct(total, 0.9))} | {_f(statistics.fmean(scores) if scores else None, 1)} | "
                 f"{_f(meta.get('load_s'), 1)} | {_f(meta.get('server_rss_mb'))} |"
             )
-        md += ["", "chrF chỉ so với một bản dịch mẫu; đánh giá độ tự nhiên bằng `mt_review.md`.", ""]
+        md += [
+            "",
+            "chrF compares against a single reference translation; judge naturalness with `mt_review.md`.",
+            "",
+        ]
 
     stt = [r for r in runs if r[1]["stage"] == "stt"]
     if stt:
         md += [
-            "## Nhận dạng giọng nói (STT)",
+            "## Speech recognition (STT)",
             "",
             "| run | lang | WER/CER | compute/clip p50 (ms) | RTF p50 | isolator RTF / worst block (ms) |",
             "|---|---|---|---|---|---|",
@@ -78,12 +82,12 @@ def summarize(out: Path) -> str:
                     f"| {stem} | {lang} | {_f(err, 1)}% | {_f(pct([r['compute_ms'] for r in rs], 0.5))} | "
                     f"{_f(pct([r['rtf'] for r in rs if r['rtf']], 0.5), 2)} | {iso_s} |"
                 )
-        md += ["", "WER cho vi/en, CER cho ja/zh. RTF < 1 nghĩa là nhanh hơn thời gian thực.", ""]
+        md += ["", "WER for vi/en, CER for ja/zh. RTF < 1 means faster than real time.", ""]
 
     tts = [r for r in runs if r[1]["stage"] == "tts"]
     if tts:
         md += [
-            "## Thuyết minh (TTS)",
+            "## Voice-over (TTS)",
             "",
             "| run | first audio p50 (ms) | RTF p50 | load (s) |",
             "|---|---|---|---|",
@@ -102,9 +106,10 @@ def review_sheet(out: Path) -> str | None:
     if not mt:
         return None
     md = [
-        "# So sánh bản dịch",
+        "# Translation review",
         "",
-        "Đánh dấu bản tự nhiên nhất ở mỗi dòng; chú ý xưng hô có nhất quán trong cả cảnh.",
+        "Mark the most natural translation of each line; check that forms of address stay consistent "
+        "within each scene.",
         "",
     ]
     scene = None
@@ -114,7 +119,7 @@ def review_sheet(out: Path) -> str | None:
             md += [f"## {scene} ({base['src_lang']} → {base['tgt_lang']})", ""]
         md.append(f"**{i + 1}. {base['text']}**  ")
         if base.get("ref"):
-            md.append(f"- mẫu: {base['ref']}  ")
+            md.append(f"- reference: {base['ref']}  ")
         for stem, rows in mt:
             if i < len(rows):
                 md.append(f"- `{stem}`: {rows[i]['hyp']}  ")

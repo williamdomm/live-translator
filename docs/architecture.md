@@ -1,76 +1,83 @@
-# Kiến trúc
+# Architecture
 
 ```
-            ┌──────────────── nguồn ────────────────┐
- loa/tai nghe ─► AudioSource (loopback, trừ tiếng app) ─► VAD ─► SpeechRecognizer ─┐
- màn hình ─────► TextSource (OCR vùng phụ đề | extension | file phụ đề) ─────────┤
-                                                                                    ▼
-                                                     Pipeline (asyncio, cache, ngữ cảnh)
-                                                                                    │ Translator (LLM, stream token)
-                                              ┌─────────────────────────────────────┴───────────┐
-                                              ▼                                                 ▼
-                                    TextSink: overlay                         SpeechSink: TTS + hạ tiếng gốc
+                 ┌───────────────────── sources ─────────────────────┐
+ system audio ─► AudioSource (loopback, excluding the app's own audio) ─► VAD ─► SpeechRecognizer ─┐
+ screen ───────► TextSource (subtitle-region OCR | browser extension | subtitle file) ──────────────┤
+                                                                                                    ▼
+                                                              Pipeline (asyncio, cache, context)
+                                                                                                    │ Translator (LLM, streamed tokens)
+                                                   ┌────────────────────────────────────────────────┴──────────┐
+                                                   ▼                                                           ▼
+                                          TextSink: overlay                          SpeechSink: TTS + ducking of the original audio
 ```
 
-4 chế độ = {audio, screen} × {text, speech}. Mỗi khối là một adapter sau một *port* trong `domain/ports.py`.
+The four live modes are {audio, screen} × {text, speech}. Each block is an adapter behind a *port* defined in
+`domain/ports.py`.
 
-## Phân lớp (ports & adapters)
+## Layers (ports and adapters)
 
 ```
-cli/            Typer: parse tham số, in kết quả — không chứa logic
-tui/            Textual: giao diện terminal (gọi application, chạy live trong tiến trình con)
-application/    use case: live (pipeline, VAD segmenter, OCR source, voice-over), batch (job, dịch, dub), bench
-domain/         thuần Python, không I/O: kiểu dữ liệu, ngữ cảnh, ports (Protocol), đo độ trễ
-adapters/       mọi thư viện / API hệ điều hành: llm, stt, tts, vad, capture, ocr, overlay, media, ducking
-config/         settings (env LIVETRANS_*), catalog model, profile phần cứng
-testing/        fake cho test, không cần model
+cli/            Typer: argument parsing and output only, no business logic
+tui/            Textual terminal UI (calls the application layer; runs live mode in a child process)
+application/    use cases: live (pipeline, VAD segmenter, OCR source, voice-over), batch (job, translation, dub), bench
+domain/         pure Python, no I/O: types, context, ports (Protocols), latency tracking
+adapters/       every library and OS API: llm, stt, tts, vad, capture, ocr, overlay, media, ducking
+config/         settings (LIVETRANS_* environment), model catalog, hardware profiles
+i18n/           gettext catalogs for the app's own text (English / Vietnamese)
+testing/        model-free fakes for tests
 ```
 
-Quy tắc phụ thuộc: `cli → application → domain ← adapters`; `domain` không import gì ngoài thư viện chuẩn và
-numpy. Import thư viện nặng / theo nền tảng đặt trong hàm (lazy) để máy chỉ cần cài extra mình dùng.
+Dependency rule: `cli → application → domain ← adapters`. `domain` imports nothing beyond the standard library
+and numpy. Heavy and platform-specific libraries are imported lazily inside functions, so a machine only needs
+the extras its profile uses.
 
-## Ngữ cảnh giữa các câu (`domain/context.py`)
+## Context between lines (`domain/context.py`)
 
-| Tầng | Làm gì | Mac M1 | 940MX |
+| Layer | Purpose | Mac M1 | 940MX |
 |---|---|---|---|
-| Ghép câu (`SentenceMerger`) | Câu bị cắt qua 2 dòng ("…that..." + "...I was…", "，", "、", từ nối cuối dòng) được gộp rồi mới dịch; chờ tối đa 1,2 s | có | có |
-| Ngữ cảnh ngắn hạn | Các câu trước của cảnh + bản dịch, gửi theo khối (tăng tới max rồi cắt về min) để giữ KV cache | 8–16 câu | 6–12 câu |
-| Chuyển cảnh | Im lặng > 10 s (hoặc gọi `new_scene()`) → xóa ngữ cảnh ngắn hạn, giữ sổ tay | có | có |
-| Xưng hô | Ghi lại anh/em, cậu/tớ, bệ hạ/thần… đã dùng trong cảnh (theo người nói nếu STT có nhãn) | có | không đưa vào prompt (1.8B) |
-| Sổ tay tên riêng | Bảng người dùng nhập + tên tự rút ra (LLM phụ, chỉ nhận cặp thật sự có trong câu); bản đầu tiên thắng | có | chỉ bảng người dùng |
-| Tóm tắt cảnh | LLM phụ viết 1–2 câu mỗi 20 câu, chạy nền | có | không |
+| Sentence merging (`SentenceMerger`) | Sentences split across two subtitle lines (trailing "…", "，", "、", or a conjunction at the end of the line) are joined before translation; waits at most 1.2 s | yes | yes |
+| Short-term context | Previous lines of the scene and their translations, sent in blocks (grows to a maximum, then trims to a minimum) so the KV cache is reused | 8–16 lines | 6–12 lines |
+| Scene changes | Silence longer than 10 s (or `new_scene()`) clears short-term context and keeps the glossary | yes | yes |
+| Forms of address | Records the Vietnamese pronoun pairs used in the scene (per speaker when recognition provides labels) | yes | not included in the prompt (1.8B) |
+| Name glossary | User-provided terms plus names extracted by a helper LLM (only pairs that actually occur in the line); the first rendering wins | yes | user glossary only |
+| Scene summary | A helper LLM writes one or two sentences every 20 lines, in the background | yes | no |
 
-Prompt xếp từ ổn định nhất tới hay đổi nhất: sổ tay → tóm tắt → các câu trước → xưng hô → câu cần dịch.
-Giới hạn đã biết: tên đứng đầu câu tiếng Anh không được đoán là tên riêng; tiếng Trung không có bộ đoán tên rẻ
-nên mọi câu ≥ 4 chữ Hán đều được gửi cho LLM phụ.
+The prompt is ordered from the most stable to the most variable part: glossary, summary, previous lines, forms
+of address, then the line to translate.
 
-## Thư viện dùng cho từng việc
+Known limitations: a name at the start of an English sentence is not detected as a proper noun, and Chinese has
+no inexpensive name detector, so every line with four or more Han characters is sent to the helper LLM.
 
-| Việc | Thư viện |
+## Libraries
+
+| Concern | Library |
 |---|---|
-| CLI, giao diện terminal, hiển thị, log | Typer, Textual, Rich |
-| Cấu hình, kiểm tra dữ liệu | pydantic, pydantic-settings, platformdirs |
-| Gọi LLM (llama-server) | openai SDK (API tương thích OpenAI), httpx, tenacity |
-| Tải model | huggingface_hub |
-| Đọc/ghi video | PyAV (probe), imageio-ffmpeg (ffmpeg kèm sẵn, không cần cài) |
-| Phụ đề | pysubs2 (SRT/ASS/VTT), charset-normalizer (đoán mã hoá) |
-| Chuyển cảnh (batch) | PySceneDetect |
-| VAD | pysilero-vad (Silero, không cần PyTorch) |
-| Nhận dạng giọng nói | mlx-whisper (Mac), faster-whisper (Windows) |
-| Âm thanh hệ thống | SoundCard (WASAPI loopback, Windows), ScreenCaptureKit qua PyObjC (macOS) |
-| Resample | soxr |
-| Chụp màn hình, phát hiện đổi phụ đề | mss, ImageHash |
+| CLI, terminal UI, console output, logging | Typer, Textual, Rich |
+| Configuration and validation | pydantic, pydantic-settings, platformdirs |
+| UI translations | Babel (gettext) |
+| LLM client (llama-server) | openai SDK (OpenAI-compatible API), httpx, tenacity |
+| Model downloads | huggingface_hub |
+| Video probing and processing | PyAV, imageio-ffmpeg (bundled ffmpeg) |
+| Subtitles | pysubs2 (SRT/ASS/VTT), charset-normalizer (encoding detection) |
+| Scene detection (batch) | PySceneDetect |
+| Voice activity detection | pysilero-vad (Silero, no PyTorch) |
+| Speech recognition | mlx-whisper (macOS), faster-whisper (Windows), transformers (Cohere Transcribe) |
+| System audio capture | SoundCard (WASAPI loopback, Windows), ScreenCaptureKit through PyObjC (macOS) |
+| Resampling, audio files | soxr, soundfile |
+| Screen capture, subtitle change detection | mss, ImageHash |
 | OCR | ocrmac (Apple Vision), RapidOCR (ONNX) |
-| Overlay | PySide6 + qasync (asyncio trong vòng lặp Qt) |
-| Phát âm thanh, hạ âm lượng app khác | sounddevice, pycaw (Windows) |
-| Benchmark | jiwer (WER/CER), sacrebleu (chrF), psutil |
-| Chất lượng code | ruff, mypy, pytest, pre-commit, GitHub Actions (macOS + Windows) |
+| Overlay | PySide6 and qasync (asyncio inside the Qt event loop) |
+| Playback, lowering other apps' volume | sounddevice, pycaw (Windows) |
+| Benchmarks | jiwer (WER/CER), sacrebleu (chrF), psutil |
+| Code quality | ruff, mypy, pytest, pre-commit, GitHub Actions (macOS and Windows) |
 
-## Ràng buộc nền tảng quan trọng
+## Platform constraints
 
-- Bắt tiếng hệ thống (kể cả tai nghe) **và không tự nghe lại thuyết minh**: macOS dùng
-  `excludesCurrentProcessAudio` của ScreenCaptureKit; Windows (SoundCard loopback) chặn bằng `EchoGate` — bỏ
-  phần âm thanh thu được trong lúc app đang đọc thuyết minh.
-- Overlay phải bị loại khỏi ảnh chụp để OCR không đọc lại bản dịch: `WDA_EXCLUDEFROMCAPTURE` / `SCContentFilter`.
-- Video có DRM thường bị chụp thành màu đen → dùng extension trình duyệt để lấy phụ đề dạng chữ.
-- Giấy phép: NLLB và MMS-TTS là CC-BY-NC (không thương mại).
+- System audio is captured without recording the app's own voice-over: macOS uses ScreenCaptureKit's
+  `excludesCurrentProcessAudio`; on Windows, SoundCard loopback is combined with an `EchoGate` that discards
+  audio captured while the voice-over is speaking.
+- The overlay must be excluded from screen capture so OCR does not read the translation back:
+  `WDA_EXCLUDEFROMCAPTURE` on Windows, `SCContentFilter` on macOS.
+- DRM-protected video usually captures as a black frame; a browser extension that reads text subtitles is the
+  planned solution.

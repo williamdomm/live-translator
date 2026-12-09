@@ -1,38 +1,43 @@
-# Phát triển
+# Contributing
+
+## Development setup
 
 ```bash
-uv sync --extra batch --extra bench --extra live --extra ocr-onnx   # đủ để chạy toàn bộ test
-uv run pre-commit install                                           # ruff + mypy trước mỗi commit
-uv run pytest                                                       # unit + integration (ffmpeg kèm sẵn)
+uv sync --extra batch --extra bench --extra live --extra ocr-onnx   # enough to run the full test suite
+uv run pre-commit install                                           # ruff and mypy before every commit
+uv run pytest                                                       # unit and integration tests (ffmpeg is bundled)
 uv run ruff check src tests && uv run ruff format src tests && uv run mypy
 ```
 
-Quy ước:
+## Conventions
 
-- **Phân lớp**: `cli → application → domain ← adapters` (xem [docs/architecture.md](docs/architecture.md)).
-  Logic mới nằm trong `domain`/`application` và nói chuyện với thư viện qua một port trong `domain/ports.py`.
-- **Ưu tiên thư viện có sẵn**, được dùng rộng rãi; chỉ tự viết phần logic riêng của sản phẩm (ngữ cảnh, ghép câu,
-  chọn nguồn, xếp lịch thuyết minh).
-- Thư viện nặng hoặc theo nền tảng import **trong hàm** và khai báo trong một extra của `pyproject.toml`.
-- Lỗi người dùng gặp được (thiếu công cụ, thiếu model, chưa hỗ trợ) ném lớp con của `livetrans.errors.LivetransError`;
-  CLI in thông báo ngắn thay vì traceback.
-- Test không cần model: dùng fake trong `livetrans.testing.fakes`. Test cần công cụ ngoài đánh dấu `integration`.
-- Commit nhỏ, mô tả bằng tiếng Anh, CI phải xanh trên macOS và Windows.
+- **Layering**: `cli → application → domain ← adapters` (see [docs/architecture.md](docs/architecture.md)).
+  New logic belongs in `domain` or `application` and reaches libraries through a port in `domain/ports.py`.
+- **Prefer established libraries.** Write custom code only for logic specific to this product, such as
+  context handling, sentence merging, source selection and voice-over scheduling.
+- Heavy or platform-specific libraries are imported **inside functions** and declared in an extra in
+  `pyproject.toml`, so each machine installs only what its profile uses.
+- Errors a user can run into (a missing tool or model, an unsupported option) raise a subclass of
+  `livetrans.errors.LivetransError`; the CLI prints a short message instead of a traceback.
+- Tests do not need models: use the fakes in `livetrans.testing.fakes`. Tests that need external tools are
+  marked `integration`.
+- Code, comments, documentation and commit messages are written in English.
+- Keep commits small and focused. CI must pass on both macOS and Windows.
 
-## Chữ trong app (tiếng Anh / tiếng Việt)
+## UI text and translations
 
-Chữ người dùng thấy viết bằng tiếng Anh trong code, bọc trong `_()` (hoặc `ngettext()` khi có số nhiều) từ
-`livetrans.i18n`; chèn biến bằng `.format(name=...)`, không dùng f-string bên trong `_()`. Bản tiếng Việt nằm
-ở `src/livetrans/i18n/locales/vi/LC_MESSAGES/livetrans.po` (gettext chuẩn, Babel dịch sang dạng máy đọc
-lúc chạy nên không cần bước build). Sau khi thêm hoặc sửa chữ:
+User-facing text is written in English in the code and wrapped in `_()` (or `ngettext()` for plurals) from
+`livetrans.i18n`. Insert values with `.format(name=...)`; do not use f-strings inside `_()`. The Vietnamese
+catalog is `src/livetrans/i18n/locales/vi/LC_MESSAGES/livetrans.po` (standard gettext). Babel compiles it at
+runtime, so there is no build step. After adding or changing UI text:
 
 ```bash
 uv run pybabel extract -F babel.cfg --no-location --sort-output --project=livetrans --omit-header \
     -o src/livetrans/i18n/locales/livetrans.pot src
 uv run pybabel update -i src/livetrans/i18n/locales/livetrans.pot -d src/livetrans/i18n/locales -D livetrans \
     --no-fuzzy-matching --width 110
-# rồi điền msgstr còn trống trong livetrans.po
+# then fill in the empty msgstr entries in livetrans.po
 ```
 
-Test `test_every_ui_string_has_a_vietnamese_translation_with_the_same_placeholders` báo chữ nào chưa dịch.
-Dòng log kỹ thuật, help của lệnh và benchmark để tiếng Anh, không cần dịch.
+`test_every_ui_string_has_a_vietnamese_translation_with_the_same_placeholders` reports any untranslated text.
+Technical log lines, command help and benchmark reports stay in English and are not translated.

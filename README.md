@@ -1,89 +1,195 @@
 # livetrans
 
-Dịch phim chạy hoàn toàn trên máy (macOS Apple Silicon và Windows), cho 4 ngôn ngữ Việt · Anh · Nhật · Trung.
+[![CI](https://github.com/williamdomm/live-translator/actions/workflows/ci.yml/badge.svg)](https://github.com/williamdomm/live-translator/actions/workflows/ci.yml)
+![Python 3.12+](https://img.shields.io/badge/python-3.12%2B-blue)
+![Platforms](https://img.shields.io/badge/platform-macOS%20%7C%20Windows-lightgrey)
 
-| Chế độ | Đầu vào | Đầu ra |
+**Offline movie translation for macOS and Windows.** livetrans translates films between Vietnamese, English,
+Japanese and Chinese, either live while a video plays or for whole video files, and produces subtitles and
+Vietnamese voice-over. Every model runs on your own machine: no cloud services, accounts or API keys.
+
+![Home screen](docs/images/tui-home.svg)
+
+## Features
+
+- **Two ways to work**
+  - **Live**: translates what is playing in any app or browser and shows the result as a subtitle overlay
+    on top of the video, as a voice-over, or both. The input is either the system audio or the subtitles
+    already on screen (OCR).
+  - **Batch**: translates video files or whole folders into `.srt` subtitles and a voice-over track, and
+    writes a copy of the video with the new tracks added.
+- **Best available source**: batch mode prefers existing text subtitles (a sidecar `.srt` or an embedded
+  track) and falls back to speech recognition only when none exist.
+- **Context-aware translation**: lines split across subtitles are merged, the surrounding lines of the scene
+  are sent with each request, and names and forms of address stay consistent across the film.
+- **Translation styles**: `natural`, `uncensored` (keeps profanity and emotional intensity) or `clean`
+  (family-friendly). See [docs/style.md](docs/style.md).
+- **Resumable**: every step is cached, so an interrupted run continues where it stopped.
+- **Terminal UI and CLI**: an interactive Textual interface (English or Vietnamese) for everyday use, and a
+  scriptable command line with the same capabilities.
+- **Tuned for modest hardware**: hardware profiles pick models and settings for an Apple M1 with 16 GB and for
+  a Windows laptop with a 2 GB GeForce 940MX.
+
+| Mode | Input | Output |
 |---|---|---|
-| **live** | âm thanh hệ thống (kể cả khi đeo tai nghe) hoặc phụ đề trên màn hình (OCR) | phụ đề đè lên video và/hoặc thuyết minh |
-| **batch** | file video hoặc thư mục video | `.srt` đã dịch, track thuyết minh, `.mkv` chứa track mới |
+| Live | System audio, or on-screen subtitles (OCR) | Subtitle overlay and/or voice-over |
+| Batch | Video files or folders | `.srt`, voice-over track, `.mkv` with the new tracks |
 
-Model đang chọn (12/2026, theo số liệu công bố và đánh giá cộng đồng, chưa đo trên máy):
+## Models
 
-| | Mac M1 16GB | Windows 940MX |
+Models are selected per hardware profile. The profile is chosen automatically from the operating system and
+can be overridden with `--profile` or `LIVETRANS_PROFILE`.
+
+| Stage | `mac-m1` (Apple M1, 16 GB) | `win-940mx` (GeForce 940MX, 2 GB VRAM) |
 |---|---|---|
-| Nhận dạng giọng nói | live: Cohere Transcribe 2 Nano (GPU) · batch: Whisper turbo (MLX) | live: Cohere Nano (CPU) · batch: Whisper turbo (CTranslate2) |
-| Dịch | batch: Hy-MT3-7B Q4 · live: Hy-MT3-1.8B Q4 (llama-server) | Hy-MT3-1.8B Q4, prompt rút gọn |
-| Thuyết minh tiếng Việt | VieNeu-TTS v3 Turbo int8 | VieNeu-TTS v3 Turbo fp32 |
-| OCR | Apple Vision | RapidOCR |
+| Speech recognition, live | Cohere Transcribe 2 Nano (GPU) | Cohere Transcribe 2 Nano (CPU) |
+| Speech recognition, batch | Whisper large-v3-turbo (MLX) | Whisper large-v3-turbo (CTranslate2, int8) |
+| Translation, batch | Hy-MT3-7B Q4 (llama.cpp) | Hy-MT3-1.8B Q4 (llama.cpp) |
+| Translation, live | Hy-MT3-1.8B Q4 (llama.cpp) | Hy-MT3-1.8B Q4 (llama.cpp) |
+| Vietnamese voice-over | VieNeu-TTS v3 Turbo (int8) | VieNeu-TTS v3 Turbo (fp32) |
+| OCR | Apple Vision | RapidOCR (ONNX) |
 
-Tài liệu: [kiến trúc](docs/architecture.md) · [độ trễ](docs/latency.md) · [Windows](docs/windows.md) ·
-[benchmark](bench/README.md) · [đóng góp](CONTRIBUTING.md)
+Run `livetrans models` for sizes, licenses and alternative candidates, and `livetrans profiles` for the full
+configuration of each profile. Model weights are distributed under their own licenses.
 
-## Cài đặt
+## Requirements
 
-Cần [uv](https://docs.astral.sh/uv/) và `llama-server` của llama.cpp trên PATH
-(macOS: `brew install llama.cpp`; Windows: xem [docs/windows.md](docs/windows.md)). ffmpeg đi kèm qua
-imageio-ffmpeg, không cần cài riêng.
+- macOS on Apple Silicon, or Windows 10/11 (a GPU is recommended for translation)
+- [uv](https://docs.astral.sh/uv/), which also installs Python 3.12
+- `llama-server` from [llama.cpp](https://github.com/ggml-org/llama.cpp) on `PATH`
+  - macOS: `brew install llama.cpp`
+  - Windows: see [docs/windows.md](docs/windows.md) for choosing a CUDA 12 or Vulkan build
+- ffmpeg is bundled through `imageio-ffmpeg`; no separate install is needed.
+- On macOS, live mode requires the Screen Recording permission for the terminal application.
+
+## Installation
 
 ```bash
-# macOS
+git clone https://github.com/williamdomm/live-translator.git
+cd live-translator
+```
+
+macOS:
+
+```bash
 uv sync --extra batch --extra live --extra live-macos --extra stt-mlx --extra stt-cohere --extra ocr-macos --extra tts
-# Windows
+```
+
+Windows:
+
+```powershell
 uv sync --extra batch --extra live --extra live-windows --extra stt-cpu --extra stt-cohere --extra ocr-onnx --extra tts
 ```
 
-Model tải về lần đầu khi thêm `--download` (GGUF vào thư mục dữ liệu của hệ điều hành, đổi bằng
-`LIVETRANS_MODELS_DIR`; model khác vào cache Hugging Face). `uv run livetrans models` liệt kê dung lượng.
+Model weights are not part of the installation. They are downloaded on first use when downloads are allowed
+(`--download` on the command line, or the Models screen in the UI). GGUF files are stored in the OS data
+folder (override with `LIVETRANS_MODELS_DIR`); other models use the Hugging Face cache.
 
-## Dùng
+## Usage
 
-**Giao diện** — chạy `livetrans` không kèm tham số (hoặc `livetrans ui`) để mở giao diện trong terminal:
-chọn video bằng cây thư mục, xem kế hoạch, chạy có thanh tiến độ và nút dừng; bật/tắt dịch trực tiếp;
-xem và tải model (kiểm tra dung lượng ổ đĩa trước khi tải). Dùng được cả chuột lẫn phím.
+### Terminal UI
 
 ```bash
 uv run livetrans
 ```
 
-![Trang chủ](docs/images/tui-home.svg)
-![Dịch video](docs/images/tui-batch.svg)
+The UI covers the common workflows: browse and queue videos, preview the plan and time estimate, run with
+progress and stop at any time, start and stop live translation, and download models after a disk-space check.
+It supports both mouse and keyboard.
 
-**Dòng lệnh** — mọi việc trong giao diện đều làm được bằng lệnh:
+![Batch screen](docs/images/tui-batch.svg)
+
+### Command line
 
 ```bash
-# Live: nghe âm thanh hệ thống, hiện phụ đề tiếng Việt
+# Live: translate system audio into Vietnamese subtitles
 uv run livetrans live --source audio --to text --target vi --download
-# Live: đọc phụ đề trên màn hình (kéo chọn vùng), thuyết minh tiếng Việt
+
+# Live: read on-screen subtitles (drag to select the region) and speak a Vietnamese voice-over
 uv run livetrans live --source screen --to speech --target vi
 
-# Batch: xem kế hoạch + ước tính thời gian, rồi chạy
+# Batch: show the plan and time estimate without running
 uv run livetrans batch ~/Movies --to text,speech --target vi --dry-run
+
+# Batch: pick videos interactively, then run
 uv run livetrans batch ~/Movies --to text,speech --target vi --pick --download
 ```
 
-- Batch tự chọn nguồn tốt nhất: phụ đề chữ kèm theo (`phim.en.srt`) → phụ đề chữ trong video → âm thanh.
-  Đã có phụ đề đích thì dùng lại. Dịch có ngữ cảnh hai chiều (câu trước + 3 câu sau), ghép câu bị cắt đôi,
-  `--scene-detect` để reset ngữ cảnh đúng chỗ chuyển cảnh. Dừng giữa chừng rồi chạy lại: tiếp tục từ chỗ dừng.
-- Thuyết minh hiện chỉ có tiếng Việt; phụ đề có cả 4 ngôn ngữ.
-- **Nơi lưu kết quả**: mặc định cạnh mỗi video (`phim.vi.srt`, `phim.vi.mkv` = bản sao phim kèm track
-  tiếng Việt, và thư mục làm việc `phim.livetrans/`). Chọn thư mục khác ở ô "Save results to" trên màn
-  hình batch (app nhớ cho lần sau), `--out <thư mục>` khi chạy lệnh, hoặc
-  `uv run livetrans config --batch-out <thư mục>` (`--batch-out ""` để quay lại cạnh video).
-- **Văn phong**: `--style natural` (mặc định) · `uncensored` (phóng khoáng, giữ nguyên chửi thề và cảm xúc)
-  · `clean` (lịch sự, làm nhẹ từ tục). Xem [docs/style.md](docs/style.md).
-- **Ngôn ngữ của app**: tiếng Anh (mặc định) hoặc tiếng Việt. Đổi ở màn hình chính (phím `g`) hoặc
-  `uv run livetrans config --ui-language vi`.
+Run `livetrans <command> --help` for all options. Voice-over is currently available for Vietnamese only;
+subtitles are available in all four languages.
 
-## Trạng thái
+### Batch output
 
-- [x] Khung pipeline, ports & adapters, profile phần cứng, catalog model
-- [x] Quản lý ngữ cảnh: ghép câu, ngữ cảnh theo khối, chuyển cảnh, xưng hô, sổ tay tên riêng, tóm tắt cảnh
-- [x] Batch (macOS + Windows): phụ đề / âm thanh → .srt, thuyết minh, .mkv; tiếp tục khi bị ngắt
-- [x] Live: âm thanh hệ thống (Windows WASAPI, macOS ScreenCaptureKit) / OCR màn hình → overlay, thuyết minh
-- [x] Benchmark model; CI (ruff, mypy, pytest trên macOS + Windows)
-- [x] Giao diện terminal (Textual): dịch video, dịch trực tiếp, quản lý model; tiếng Anh / tiếng Việt
-- [x] Văn phong dịch: tự nhiên / phóng khoáng (giữ chửi thề) / lịch sự
-- [x] Tối ưu RAM: batch đỉnh 4,96 → 3,28 GB, live 3,42 → 2,98 GB ([docs/memory.md](docs/memory.md))
-- [x] Chạy thật trên M1: Hy-MT3-7B, Whisper turbo, VieNeu (số đo trong docs/latency.md)
-- [ ] Chạy thật trên 940MX; chạy thật chế độ live
-- [ ] Thuyết minh Anh/Nhật/Trung; Cohere Nano GGUF; extension trình duyệt cho phim có DRM
+By default, results are written next to each video:
+
+| File | Contents |
+|---|---|
+| `movie.vi.srt` | Translated subtitles |
+| `movie.vi.mkv` | A copy of the video with the translated subtitle and voice-over tracks added. The video stream is copied without re-encoding, and the original audio and subtitle tracks are kept. Disable with `--no-mux`. |
+| `movie.livetrans/` | Intermediate results (transcript, translation, voice-over audio) used to resume interrupted runs. Safe to delete once a run has completed. |
+
+To write results elsewhere, set **Save to** on the batch screen, pass `--out <folder>`, or save a default with
+`livetrans config --batch-out <folder>` (`--batch-out ""` restores the default). Use `--force` to redo every
+step.
+
+### Configuration
+
+Saved preferences (UI language, translation style, batch output folder) are managed from the UI or with
+`livetrans config`. Settings can also be provided as environment variables or in a `.env` file:
+
+| Variable | Purpose |
+|---|---|
+| `LIVETRANS_PROFILE` | Hardware profile (`mac-m1`, `win-940mx`) |
+| `LIVETRANS_MODELS_DIR` | Folder for GGUF model files |
+| `LIVETRANS_LLAMA_SERVER` | Path to the `llama-server` executable |
+| `LIVETRANS_UI_LANGUAGE` | `en` (default) or `vi` |
+| `LIVETRANS_STYLE` | `natural` (default), `uncensored` or `clean` |
+| `LIVETRANS_BATCH_OUT_DIR` | Default batch output folder |
+| `LIVETRANS_LOG_LEVEL` | Logging level, `INFO` by default |
+
+Precedence: environment variables, then `.env`, then saved preferences, then built-in defaults.
+
+## Performance
+
+Measured on an Apple M1 with 16 GB of RAM (December 2026):
+
+| Measurement | Result |
+|---|---|
+| Live, speech to translated subtitle (Cohere Nano + Hy-MT3-1.8B) | 1.4 s median after the line ends |
+| Live speech recognition, per segment | 190 ms (Cohere Nano) vs 2.58 s (Whisper turbo) |
+| Batch translation with Hy-MT3-7B | first token 0.83 s, full line 2.76 s (median) |
+| Batch end to end, subtitles to voice-over and `.mkv` | about 3.2 s per line |
+| Peak memory, batch / live | 3.28 GB / 2.98 GB |
+
+Details are in [docs/latency.md](docs/latency.md) and [docs/memory.md](docs/memory.md). The Windows profile
+has not yet been measured on its target hardware; [docs/windows.md](docs/windows.md) lists estimates.
+
+## Documentation
+
+| Document | Contents |
+|---|---|
+| [Architecture](docs/architecture.md) | Layers, ports and adapters, context handling, libraries used |
+| [Latency](docs/latency.md) | Measurements and the techniques used to keep latency low |
+| [Memory](docs/memory.md) | Memory measurements and optimizations |
+| [Translation styles](docs/style.md) | How styles work, with sample output |
+| [Windows setup](docs/windows.md) | llama.cpp builds, drivers and expected speed on a 940MX |
+| [Benchmarks](bench/README.md) | Comparing candidate models on your own machine |
+| [Contributing](CONTRIBUTING.md) | Development setup, conventions and UI translations |
+
+## Roadmap
+
+- [x] Batch mode on macOS and Windows: subtitles or audio to `.srt`, voice-over and `.mkv`, with resume
+- [x] Live mode: system audio (WASAPI on Windows, ScreenCaptureKit on macOS) or screen OCR, to overlay and voice-over
+- [x] Context handling: sentence merging, scene resets, forms of address, name glossary, scene summaries
+- [x] Terminal UI in English and Vietnamese
+- [x] Translation styles
+- [x] Benchmarks, and CI on macOS and Windows (ruff, mypy, pytest)
+- [ ] Measurements on the GeForce 940MX
+- [ ] Live mode validated with real screen capture across common players
+- [ ] Voice-over in English, Japanese and Chinese
+- [ ] Browser extension for DRM-protected streams, which capture as a black screen
+
+## Contributing
+
+Contributions are welcome. See [CONTRIBUTING.md](CONTRIBUTING.md) for the development setup, architecture
+rules and the workflow for UI translations.

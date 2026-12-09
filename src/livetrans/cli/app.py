@@ -78,7 +78,7 @@ def ui(profile: Annotated[str | None, typer.Option(help="Hardware profile (defau
 @app.command()
 def live(
     source: Annotated[
-        str, typer.Option(help="audio (system sound, works with headphones) or screen (OCR).")
+        str, typer.Option(help="audio (system audio) or screen (on-screen subtitles, OCR).")
     ] = "audio",
     to: Annotated[str, typer.Option(help="text, speech or text,speech")] = "text",
     target: Annotated[str, typer.Option(help="Target language.")] = "vi",

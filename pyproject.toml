@@ -49,7 +49,7 @@ live = [
     "pillow>=11",
 ]
 live-windows = [
-    "soundcard>=0.4.6; sys_platform == 'win32'",   # WASAPI loopback (works with headphones)
+    "soundcard>=0.4.6; sys_platform == 'win32'",   # WASAPI loopback capture of system audio
     "pycaw>=20251023; sys_platform == 'win32'",    # lower other apps while speaking
 ]
 live-macos = [

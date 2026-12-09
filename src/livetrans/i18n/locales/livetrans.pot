@@ -238,7 +238,7 @@ msgstr ""
 msgid "Subtitles over the video"
 msgstr ""
 
-msgid "System sound (works with headphones)"
+msgid "System audio"
 msgstr ""
 
 msgid "Task"

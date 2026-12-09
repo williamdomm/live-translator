@@ -79,7 +79,7 @@ class LiveScreen(Screen[None]):
             with Horizontal(classes="row"):
                 yield Select(
                     [
-                        (_("System sound (works with headphones)"), "audio"),
+                        (_("System audio"), "audio"),
                         (_("On-screen subtitles (OCR)"), "screen"),
                     ],
                     value="audio",

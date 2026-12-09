@@ -145,7 +145,7 @@ def time_stretch(samples: FloatArray, sample_rate: int, factor: float) -> FloatA
 
 
 def mix_voice_over(video: Path, dub_wav: Path, out_audio: Path) -> None:
-    """Original audio ducked under the voice-over (sidechain compression), like 'thuyết minh'."""
+    """Original audio ducked under the voice-over (sidechain compression), as in a broadcast voice-over."""
     graph = (
         "[0:a:0]aresample=48000,aformat=channel_layouts=stereo[o];"
         "[1:a]aresample=48000,aformat=channel_layouts=stereo,asplit=2[d1][d2];"
@@ -179,7 +179,7 @@ def mux(
     srt: Path | None = None,
     audio: Path | None = None,
     lang3: str = "vie",
-    audio_title: str = "Thuyết minh",
+    audio_title: str = "Voice-over",
     sub_title: str = "Livetrans",
 ) -> None:
     """Copy every original stream into an MKV and add the new subtitle / audio track as default."""

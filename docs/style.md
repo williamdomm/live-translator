@@ -1,38 +1,41 @@
-# Văn phong bản dịch
+# Translation styles
 
-Chọn trong giao diện (ô văn phong ở màn hình Dịch video / Dịch trực tiếp, app nhớ cho lần sau) hoặc bằng lệnh:
+Choose a style in the UI (the style field on the batch and live screens; the choice is remembered) or on the
+command line:
 
 ```bash
-uv run livetrans batch phim.mkv --style uncensored     # một lần chạy
-uv run livetrans config --style uncensored             # đổi mặc định
+uv run livetrans batch movie.mkv --style uncensored     # for one run
+uv run livetrans config --style uncensored              # change the default
 ```
 
-| Văn phong | `--style` | Ý nghĩa |
+| Style | `--style` | Behavior |
 |---|---|---|
-| Tự nhiên (mặc định) | `natural` | Câu nói tự nhiên; từ tục thường được làm nhẹ một chút ("chết tiệt", "đồ khốn") |
-| Phóng khoáng | `uncensored` | Giữ nguyên sắc thái, cảm xúc; chửi thề nặng bao nhiêu dịch nặng bấy nhiêu |
-| Lịch sự | `clean` | Giữ ý và cảm xúc, thay từ tục bằng từ nhẹ, hợp xem cùng gia đình |
+| Natural (default) | `natural` | Natural dialogue; strong language is usually softened slightly |
+| Uncensored | `uncensored` | Keeps tone and emotion; profanity is rendered at the same strength as the source |
+| Clean | `clean` | Keeps meaning and emotion, replaces profanity with mild wording suitable for all audiences |
 
-Câu bình thường không bị ảnh hưởng: văn phong chỉ quyết định cách xử lý từ ngữ mạnh.
+Ordinary lines are not affected: the style only changes how strong language is handled.
 
-## Vì sao làm theo cách này
+## Approach
 
-Model dịch (Hy-MT3) không tự kiểm duyệt, nhưng mặc định hơi làm nhẹ từ tục. Đã thử ba cách:
+The translation model (Hy-MT3) does not censor its output, but by default it slightly softens profanity. Three
+approaches were evaluated:
 
-1. **Ra lệnh bằng lời** ("giữ nguyên chửi thề, đừng làm nhẹ"): gần như không đổi. Bản 1.8B còn dịch luôn
-   cả câu lệnh ra thành phụ đề.
-2. **Câu mẫu** đã dịch đúng văn phong: có tác dụng khi dịch câu lẻ với bản 7B, nhưng trong batch (có các câu
-   trước/sau của cảnh) thì gần như mất tác dụng.
-3. **Thuật ngữ**: Hy-MT3 được huấn luyện để làm theo cặp "X dịch là Y". App dò từ mạnh trong câu gốc
-   (Anh / Nhật / Trung) và gửi kèm cách dịch theo văn phong đã chọn. Đây là cách giữ được tác dụng cả trong
-   batch, với cả 7B lẫn 1.8B. App dùng cách 3, giữ thêm câu mẫu (cách 2) cho các ngôn ngữ đích khác.
+1. **Instructions** ("keep the profanity, do not soften it"): almost no effect. The 1.8B model sometimes
+   translated the instruction itself into the subtitle.
+2. **Example sentences** translated in the desired style: effective for single lines with the 7B model, but the
+   effect mostly disappeared in batch mode, where the surrounding lines of the scene are also in the prompt.
+3. **Terminology pairs**: Hy-MT3 is trained to follow "X translates to Y" pairs. The app detects strong words
+   in the source line (English, Japanese or Chinese) and sends their rendering for the selected style. This is
+   the only approach that held up in batch mode, with both the 7B and 1.8B models. The app uses this approach,
+   and keeps the example sentences (approach 2) for the other target languages.
 
-Danh sách từ nằm ở `src/livetrans/adapters/llm/styles.py`. Sổ tay tên riêng của phim (`--glossary`) luôn được
-ưu tiên hơn danh sách này (ví dụ một nhân vật có biệt danh "Bastard").
+The word list is in `src/livetrans/adapters/llm/styles.py`. The film's own glossary (`--glossary`) always takes
+precedence over it, for example when a character's nickname is "Bastard".
 
-## Kết quả đo (09/12/2026, lệnh batch trên phụ đề thật, đích tiếng Việt)
+## Results (9 December 2026, batch run on real subtitles, Vietnamese target)
 
-| Câu gốc | Tự nhiên | Phóng khoáng | Lịch sự |
+| Source | Natural | Uncensored | Clean |
 |---|---|---|---|
 | What the hell is this? Shut the fuck up! | Cái quái gì thế này? Im mồm đi! | Cái đéo gì thế này? Im địt miệng đi! | Cái gì vậy? Im đi! |
 | Holy shit, we're so fucked. | Chết tiệt, mình chết rồi. | Đù má, mình toang hết rồi. | Trời ơi, bọn mình tiêu rồi. |
@@ -40,13 +43,15 @@ Danh sách từ nằm ở `src/livetrans/adapters/llm/styles.py`. Sổ tay tên 
 | Son of a bitch! I'm gonna kill that bastard. | Đồ khốn! Tao sẽ giết thằng khốn đó. | Đồ chó đẻ! Tao sẽ giết thằng chó chết đó. | Đồ khốn! Tao sẽ giết tên khốn đó. |
 | クソッ、ふざけんな！ | Chết tiệt, đùa cái quái gì! | Đù má, giỡn mặt à! | Trời ạ, đừng có đùa nữa! |
 | 王八蛋，你骗了我。 | Đồ khốn, mày lừa tao. | Thằng chó đẻ, mày lừa tao. | Đồ khốn, mày lừa tao rồi. |
-| I love you, Mom. Please take care of yourself. | Mẹ ơi, con yêu mẹ. Mẹ nhớ giữ gìn sức khỏe nhé. | (giống) | (giống) |
+| I love you, Mom. Please take care of yourself. | Mẹ ơi, con yêu mẹ. Mẹ nhớ giữ gìn sức khỏe nhé. | (same) | (same) |
 
-Bảng trên là Hy-MT3-7B (batch trên Mac). Hy-MT3-1.8B (live, và batch trên Windows) đổi văn phong tương tự
-nhưng câu kém mượt hơn, thỉnh thoảng lặp từ ("thằng thằng chó chết").
+The table shows Hy-MT3-7B (batch mode on macOS). Hy-MT3-1.8B (live mode, and batch mode on Windows) changes
+style in the same way but with less fluent sentences, occasionally repeating a word.
 
-## Giới hạn
+## Limitations
 
-- Danh sách từ hiện có cho đích **tiếng Việt**; đích Anh/Nhật/Trung chỉ có câu mẫu (tác dụng yếu hơn).
-- Từ lóng mới hoặc chửi kiểu vùng miền chưa có trong danh sách thì phụ thuộc vào model.
-- Đổi văn phong trong batch sẽ dịch lại từ đầu (mỗi văn phong lưu kết quả riêng, đổi qua lại không mất).
+- The word list covers a **Vietnamese** target only; English, Japanese and Chinese targets rely on the example
+  sentences, which have a weaker effect.
+- New slang and regional profanity not in the list depend on the model.
+- Changing the style in batch mode translates the film again. Each style keeps its own cached result, so
+  switching back and forth loses nothing.

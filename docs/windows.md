@@ -1,23 +1,25 @@
-# Cài đặt trên Windows (laptop GeForce 940MX)
+# Windows setup (GeForce 940MX laptop)
 
-Cùng một code chạy trên Windows và macOS. Khác biệt nằm ở profile `win-940mx` (tự chọn khi chạy trên Windows):
-Hy-MT3-1.8B trên GPU, nhận dạng giọng nói trên CPU (live: Cohere Transcribe 2 Nano, batch: Whisper turbo), VieNeu fp32.
+The same code runs on Windows and macOS. The differences are in the `win-940mx` profile, selected automatically
+on Windows: Hy-MT3-1.8B on the GPU, speech recognition on the CPU (live: Cohere Transcribe 2 Nano, batch:
+Whisper turbo), and VieNeu in fp32.
 
-## 1. Công cụ
+## 1. Tools
 
 ```powershell
-winget install astral-sh.uv          # Python + quản lý gói (ffmpeg đi kèm app, không cần cài riêng)
+winget install astral-sh.uv          # Python and package management (ffmpeg is bundled with the app)
 ```
 
-**llama.cpp (`llama-server.exe`)**: tải bản phát hành Windows từ github.com/ggml-org/llama.cpp/releases,
-giải nén và thêm thư mục vào PATH.
+**llama.cpp (`llama-server.exe`)**: download a Windows release from
+[github.com/ggml-org/llama.cpp/releases](https://github.com/ggml-org/llama.cpp/releases), extract it and add the
+folder to `PATH`.
 
-- 940MX là đời Maxwell (compute 5.0). CUDA 13 đã bỏ Maxwell: chọn bản build **CUDA 12.x**, hoặc bản **Vulkan**
-  (chậm hơn một chút nhưng chỉ cần driver).
-- Driver NVIDIA cho Maxwell đã sang nhánh legacy: dùng bản driver mới nhất còn hỗ trợ 940MX.
-- Kiểm tra loại bộ nhớ của 940MX bằng GPU-Z: bản GDDR5 dịch nhanh gấp ~2 lần bản DDR3.
+- The 940MX is a Maxwell GPU (compute capability 5.0), which CUDA 13 no longer supports. Choose a
+  **CUDA 12.x** build, or a **Vulkan** build (slightly slower, needs only the graphics driver).
+- NVIDIA drivers for Maxwell are on the legacy branch: install the latest driver that still supports the 940MX.
+- Check the 940MX memory type with GPU-Z: GDDR5 variants translate about twice as fast as DDR3 variants.
 
-## 2. Cài app
+## 2. Install the app
 
 ```powershell
 git clone https://github.com/williamdomm/live-translator.git
@@ -25,32 +27,33 @@ cd live-translator
 uv sync --extra batch --extra live --extra live-windows --extra stt-cpu --extra stt-cohere --extra ocr-onnx --extra tts
 ```
 
-## 3. Chế độ live
+## 3. Live mode
 
 ```powershell
-uv run livetrans live --source audio --to text --target vi --download   # âm thanh hệ thống, cả tai nghe
-uv run livetrans live --source screen --to text --target vi             # kéo chọn vùng phụ đề
+uv run livetrans live --source audio --to text --target vi --download   # system audio
+uv run livetrans live --source screen --to text --target vi             # drag to select the subtitle region
 ```
 
-Khi bật thuyết minh, app tạm hạ âm lượng các ứng dụng khác (pycaw) và bỏ qua phần âm thanh thu được trong lúc
-chính nó đang đọc, để không tự dịch lại giọng mình.
+With voice-over enabled, the app temporarily lowers the volume of other applications (pycaw) and ignores audio
+captured while it is speaking, so it does not translate its own voice.
 
-## 4. Chế độ batch (cả video)
+## 4. Batch mode
 
 ```powershell
-uv run livetrans batch "D:\Phim" --to text --target vi --dry-run      # xem kế hoạch + thời gian ước tính
-uv run livetrans batch "D:\Phim" --to text,speech --pick --download    # chọn video, cho phép tải model lần đầu
+uv run livetrans batch "D:\Movies" --to text --target vi --dry-run      # plan and time estimate
+uv run livetrans batch "D:\Movies" --to text,speech --pick --download    # pick videos, allow first-time downloads
 ```
 
-Lần đầu cần tải: Hy-MT3-1.8B Q4 (1,35 GB); Whisper turbo CT2 (1,6 GB, batch khi phim không có phụ đề chữ)
-Cohere Transcribe 2 Nano (0,9 GB, live); VieNeu (~0,4 GB, khi có `speech`).
+First-time downloads: Hy-MT3-1.8B Q4 (1.35 GB); Whisper turbo CT2 (1.6 GB, batch mode when a film has no text
+subtitles); Cohere Transcribe 2 Nano (0.9 GB, live mode); VieNeu (about 0.6 GB, for voice-over).
 
-## Ước tính tốc độ trên 940MX (chưa đo)
+## Estimated speed on a 940MX (not yet measured)
 
-| Việc | Tốc độ ước tính |
+| Task | Estimate |
 |---|---|
-| Dịch | ~2–4 s/câu → phim 2 giờ (~1.500 câu): 1–1,7 giờ |
-| Nhận dạng giọng nói (khi không có phụ đề) | ~bằng thời lượng phim (Whisper turbo int8, CPU 2 nhân) |
-| Thuyết minh | ~0,5× thời lượng phim |
+| Translation | 2–4 s per line; a two-hour film (about 1,500 lines) takes 1–1.7 hours |
+| Speech recognition (films without subtitles) | roughly the film's duration (Whisper turbo int8 on a dual-core CPU) |
+| Voice-over | about half the film's duration |
 
-Chạy qua đêm là hợp lý. Dừng giữa chừng (Ctrl+C) rồi chạy lại cùng lệnh: app tiếp tục từ câu đã dịch cuối cùng.
+Long films are best processed overnight. A run stopped with Ctrl+C continues from the last translated line when
+the same command is run again.
