@@ -43,7 +43,7 @@ uv run livetrans batch "D:\Phim" --to text,speech --pick --download    # chọn 
 ```
 
 Lần đầu cần tải: Hy-MT3-1.8B Q4 (1,35 GB); Whisper turbo CT2 (1,6 GB, batch khi phim không có phụ đề chữ)
-hoặc Whisper small (0,5 GB, live); VieNeu (~0,4 GB, khi có `speech`).
+Cohere Transcribe 2 Nano (0,9 GB, live); VieNeu (~0,4 GB, khi có `speech`).
 
 ## Ước tính tốc độ trên 940MX (chưa đo)
 
