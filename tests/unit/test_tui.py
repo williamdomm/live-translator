@@ -1,5 +1,7 @@
 """Terminal UI driven headlessly with Textual's pilot (no models, no terminal)."""
 
+from pathlib import Path
+
 import pytest
 
 pytest.importorskip("textual")
@@ -63,6 +65,36 @@ async def test_batch_screen_adds_videos_and_validates_options(tmp_path):
         opts = screen.options()
         assert opts is not None and opts.to == frozenset({"speech"})
         assert opts.out_dir is None  # next to each video by default
+
+
+async def test_batch_screen_browser_switches_drive_and_goes_up(tmp_path):
+    from textual.widgets import Select
+
+    from livetrans.tui.batch import VideoTree, _places
+
+    places = _places()
+    assert any(label.startswith("Drive") for label, _ in places)  # every drive is offered
+    assert all(path.is_dir() for _, path in places[:1])
+
+    (tmp_path / "sub").mkdir()
+    app = LivetransApp(PROFILES["win-940mx"])
+    async with app.run_test(size=SIZE) as pilot:
+        await pilot.press("b")
+        await pilot.pause()
+        screen = app.screen
+        tree = screen.query_one("#tree", VideoTree)
+
+        picker = screen.query_one("#places", Select)
+        picker.set_options([("tmp", str(tmp_path / "sub"))])
+        picker.value = str(tmp_path / "sub")
+        await pilot.pause()
+        assert Path(tree.path) == tmp_path / "sub"
+        assert screen._current_dir == tmp_path / "sub"
+
+        screen.query_one("#up").press()
+        await pilot.pause()
+        assert Path(tree.path) == tmp_path
+        assert screen._current_dir == tmp_path
 
 
 async def test_batch_screen_results_folder_is_checked_and_remembered(tmp_path):

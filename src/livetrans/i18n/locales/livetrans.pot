@@ -109,6 +109,10 @@ msgstr ""
 msgid "Drag around the video's subtitles · Esc to cancel"
 msgstr ""
 
+#, python-brace-format
+msgid "Drive {name}"
+msgstr ""
+
 msgid "Enter the full path of the results folder"
 msgstr ""
 
@@ -116,6 +120,12 @@ msgid "Estimate"
 msgstr ""
 
 msgid "Family-friendly: tone it down"
+msgstr ""
+
+msgid "Go to drive or folder…"
+msgstr ""
+
+msgid "Home folder"
 msgstr ""
 
 msgid "Language"
@@ -244,6 +254,9 @@ msgstr ""
 msgid "Task"
 msgstr ""
 
+msgid "That drive is not available"
+msgstr ""
+
 msgid "The drive of the results folder is not available"
 msgstr ""
 
@@ -271,6 +284,9 @@ msgid "Use folder on the left"
 msgstr ""
 
 msgid "Video already in the list"
+msgstr ""
+
+msgid "Videos"
 msgstr ""
 
 #, python-brace-format
@@ -386,6 +402,9 @@ msgstr ""
 
 #, python-brace-format
 msgid "~{n} s"
+msgstr ""
+
+msgid "↑ Up"
 msgstr ""
 
 msgid "■ Stop"

@@ -167,3 +167,16 @@ Screen {
 #out-row Button {
     width: auto;
 }
+
+#places-row {
+    height: auto;
+}
+
+#places-row Select {
+    width: 1fr;
+}
+
+#places-row Button {
+    width: auto;
+    min-width: 8;
+}

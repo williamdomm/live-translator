@@ -6,7 +6,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: livetrans 0.1\n"
 "Report-Msgid-Bugs-To: https://github.com/williamdomm/live-translator/issues\n"
-"POT-Creation-Date: 2026-12-09 17:58+0700\n"
+"POT-Creation-Date: 2026-12-09 20:44+0700\n"
 "PO-Revision-Date: 2026-12-09 14:20+0700\n"
 "Last-Translator: livetrans contributors\n"
 "Language: vi\n"
@@ -129,6 +129,10 @@ msgstr "Đang tải [b]{name}[/b] (~{size} MB)…"
 msgid "Drag around the video's subtitles · Esc to cancel"
 msgstr "Kéo chuột quanh vùng phụ đề của video · Esc để huỷ"
 
+#, python-brace-format
+msgid "Drive {name}"
+msgstr "Ổ {name}"
+
 msgid "Enter the full path of the results folder"
 msgstr "Hãy nhập đường dẫn đầy đủ của thư mục lưu kết quả"
 
@@ -137,6 +141,12 @@ msgstr "Ước tính"
 
 msgid "Family-friendly: tone it down"
 msgstr "Lịch sự: làm nhẹ từ tục"
+
+msgid "Go to drive or folder…"
+msgstr "Chọn ổ đĩa hoặc thư mục…"
+
+msgid "Home folder"
+msgstr "Thư mục cá nhân"
 
 msgid "Language"
 msgstr "Ngôn ngữ"
@@ -261,6 +271,9 @@ msgstr "Âm thanh hệ thống"
 msgid "Task"
 msgstr "Việc"
 
+msgid "That drive is not available"
+msgstr "Không mở được ổ đĩa này"
+
 msgid "The drive of the results folder is not available"
 msgstr "Không thấy ổ đĩa của thư mục lưu kết quả"
 
@@ -287,6 +300,9 @@ msgstr "Dùng thư mục bên trái"
 
 msgid "Video already in the list"
 msgstr "Video đã có trong danh sách"
+
+msgid "Videos"
+msgstr "Video"
 
 #, python-brace-format
 msgid "Videos with the same name cannot share one results folder: {names}"
@@ -396,6 +412,9 @@ msgstr "~{n} phút"
 #, python-brace-format
 msgid "~{n} s"
 msgstr "~{n} giây"
+
+msgid "↑ Up"
+msgstr "↑ Lên"
 
 msgid "■ Stop"
 msgstr "■ Dừng"

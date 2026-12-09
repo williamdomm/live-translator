@@ -4,6 +4,8 @@ from __future__ import annotations
 
 import asyncio
 import logging
+import os
+import sys
 import threading
 from collections.abc import Iterable
 from pathlib import Path
@@ -66,6 +68,20 @@ def _start_dir() -> Path:
     return movies if movies.is_dir() else Path.home()
 
 
+def _places() -> list[tuple[str, Path]]:
+    """Where the folder browser can jump to: home, the videos folder, then every drive or volume."""
+    home = Path.home()
+    places = [(_("Home folder"), home)]
+    places += [(f"{_('Videos')} ({d.name})", d) for d in (home / "Movies", home / "Videos") if d.is_dir()]
+    if sys.platform == "win32":
+        drives = [Path(d) for d in os.listdrives()]  # no disk access, so empty card readers do not stall
+    else:
+        volumes = Path("/Volumes")
+        drives = [Path("/")] + (sorted(volumes.iterdir()) if volumes.is_dir() else [])
+    places += [(_("Drive {name}").format(name=str(d).rstrip("\\/") or "/"), d) for d in drives]
+    return places
+
+
 class BatchScreen(Screen[None]):
     BINDINGS: ClassVar[list[BindingType]] = [
         Binding("escape", "app.pop_screen", _("Back")),
@@ -88,6 +104,13 @@ class BatchScreen(Screen[None]):
                 yield Label(_("1 · Choose videos"), classes="section-title")
                 yield Label(_("Click a video to add it, or paste a path and press Enter"), classes="hint")
                 yield Input(placeholder=_("Paste a file or folder path…"), id="path")
+                with Horizontal(id="places-row"):
+                    yield Select(
+                        [(label, str(path)) for label, path in _places()],
+                        prompt=_("Go to drive or folder…"),
+                        id="places",
+                    )
+                    yield Button(_("↑ Up"), id="up")
                 yield VideoTree(self._current_dir, id="tree")
                 with Horizontal(classes="buttons"):
                     yield Button(_("Add whole folder"), id="add-dir")
@@ -172,12 +195,32 @@ class BatchScreen(Screen[None]):
     def _path_entered(self, event: Input.Submitted) -> None:
         path = Path(event.value.strip().strip("'\"")).expanduser()
         if path.is_dir():
-            self._current_dir = path
-            self.query_one("#tree", VideoTree).path = path
+            self._browse(path)
         elif path.is_file() and path.suffix.lower() in VIDEO_EXT:
             self._add([path])
         else:
             self.notify(_("No video file or folder there"), severity="error")
+
+    def _browse(self, path: Path) -> None:
+        """Show `path` in the folder browser; it becomes the folder for "Add whole folder"."""
+        self._current_dir = path
+        self.query_one("#tree", VideoTree).path = path
+
+    @on(Select.Changed, "#places")
+    def _place_chosen(self, event: Select.Changed) -> None:
+        if event.value is Select.BLANK:
+            return
+        path = Path(str(event.value))
+        if path.is_dir():
+            self._browse(path)
+        else:
+            self.notify(_("That drive is not available"), severity="error")
+
+    @on(Button.Pressed, "#up")
+    def _go_up(self) -> None:
+        root = Path(self.query_one("#tree", VideoTree).path)
+        if root.parent != root:
+            self._browse(root.parent)
 
     @on(Button.Pressed, "#add-dir")
     def _add_dir(self) -> None:
