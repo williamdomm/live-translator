@@ -1,0 +1,52 @@
+# PyInstaller spec for the packaged app. Run through packaging/build.py, which also fetches llama.cpp.
+# ruff: noqa
+import os
+import sys
+from pathlib import Path
+
+from PyInstaller.utils.hooks import collect_all, collect_data_files, collect_submodules
+
+ROOT = Path(SPECPATH).parent
+TOOLS = Path(os.environ["LIVETRANS_TOOLS_DIR"])  # llama.cpp binaries for this platform
+
+datas = collect_data_files("livetrans")  # UI stylesheets, translations, catalogs
+binaries = []
+hiddenimports = collect_submodules("livetrans")  # adapters are imported lazily, by name
+
+# Libraries that load data files or native code at runtime, which import analysis cannot see.
+packages = ["vieneu", "sea_g2p", "pysilero_vad", "imageio_ffmpeg", "transformers", "tokenizers"]
+if sys.platform == "darwin":
+    packages += ["mlx", "mlx_whisper", "ocrmac"]
+else:
+    packages += ["faster_whisper", "ctranslate2", "rapidocr", "soundcard"]
+for name in packages:
+    d, b, h = collect_all(name)
+    datas += d
+    binaries += b
+    hiddenimports += h
+
+# llama.cpp: server binary plus its shared libraries, kept together in tools/.
+binaries += [(str(p), "tools") for p in TOOLS.iterdir() if p.is_file()]
+
+a = Analysis(
+    [str(ROOT / "packaging" / "entry.py")],
+    pathex=[str(ROOT / "src")],
+    binaries=binaries,
+    datas=datas,
+    hiddenimports=hiddenimports,
+    excludes=["gradio", "tkinter", "matplotlib", "IPython", "pytest", "mypy", "ruff"],
+    noarchive=False,
+)
+pyz = PYZ(a.pure)
+exe = EXE(
+    pyz,
+    a.scripts,
+    [],
+    exclude_binaries=True,
+    name="livetrans",
+    console=True,  # the UI runs in a terminal
+    icon=None,
+    codesign_identity=None,
+    entitlements_file=None,
+)
+coll = COLLECT(exe, a.binaries, a.datas, name="livetrans")

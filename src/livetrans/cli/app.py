@@ -16,6 +16,7 @@ from rich.table import Table
 
 from livetrans.config.catalog import CANDIDATES
 from livetrans.config.profiles import PROFILES, get_profile
+from livetrans.config.runtime import self_command
 from livetrans.config.settings import get_settings, save_preferences
 from livetrans.domain.types import Lang, Style
 from livetrans.errors import LivetransError
@@ -386,7 +387,7 @@ def bench_profile(name: str, download: bool = False, out: Path | None = None) ->
     failed = []
     for job in jobs:
         console.rule(" ".join(job))
-        cmd = [sys.executable, "-m", "livetrans", "bench", *job, "--out", str(dest)]
+        cmd = [*self_command(), "bench", *job, "--out", str(dest)]
         if subprocess.run([*cmd, *(["--download"] if download else [])], check=False).returncode:
             failed.append(" ".join(job))
     console.print(report.write_report(dest).read_text(encoding="utf-8"))

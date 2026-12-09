@@ -53,17 +53,38 @@ can be overridden with `--profile` or `LIVETRANS_PROFILE`.
 Run `livetrans models` for sizes, licenses and alternative candidates, and `livetrans profiles` for the full
 configuration of each profile. Model weights are distributed under their own licenses.
 
-## Requirements
+## Installation
 
-- macOS on Apple Silicon, or Windows 10/11 (a GPU is recommended for translation)
+### Installers
+
+Download the installer for your platform from the
+[Releases](https://github.com/williamdomm/live-translator/releases) page:
+
+| Platform | File | Requirements |
+|---|---|---|
+| macOS | `livetrans-<version>-macos-arm64.dmg` | Apple Silicon, macOS 13 or later |
+| Windows | `livetrans-<version>-windows-x64-setup.exe` | Windows 10/11, 64-bit; a GPU with Vulkan support is recommended |
+
+The installers include everything the app needs, including llama.cpp and ffmpeg. Model weights are not
+included: open the app, go to **Models** (`m`), and download the models for your machine. The app checks free
+disk space first.
+
+The installers are not yet code-signed, so the operating system asks for confirmation on first launch:
+
+- **macOS**: drag livetrans to Applications, then right-click it and choose **Open**. Live mode also needs the
+  Screen Recording permission for Terminal (System Settings → Privacy & Security), because the app runs in a
+  Terminal window.
+- **Windows**: if SmartScreen appears, choose **More info → Run anyway**.
+
+### From source
+
+Requirements:
+
 - [uv](https://docs.astral.sh/uv/), which also installs Python 3.12
 - `llama-server` from [llama.cpp](https://github.com/ggml-org/llama.cpp) on `PATH`
   - macOS: `brew install llama.cpp`
   - Windows: see [docs/windows.md](docs/windows.md) for choosing a CUDA 12 or Vulkan build
 - ffmpeg is bundled through `imageio-ffmpeg`; no separate install is needed.
-- On macOS, live mode requires the Screen Recording permission for the terminal application.
-
-## Installation
 
 ```bash
 git clone https://github.com/williamdomm/live-translator.git
@@ -82,17 +103,16 @@ Windows:
 uv sync --extra batch --extra live --extra live-windows --extra stt-cpu --extra stt-cohere --extra ocr-onnx --extra tts
 ```
 
-Model weights are not part of the installation. They are downloaded on first use when downloads are allowed
-(`--download` on the command line, or the Models screen in the UI). GGUF files are stored in the OS data
-folder (override with `LIVETRANS_MODELS_DIR`); other models use the Hugging Face cache.
+Model weights are downloaded on first use when downloads are allowed (`--download` on the command line, or
+the Models screen in the UI). GGUF files are stored in the OS data folder (override with
+`LIVETRANS_MODELS_DIR`); other models use the Hugging Face cache. On macOS, live mode requires the Screen
+Recording permission for the terminal application.
 
 ## Usage
 
 ### Terminal UI
 
-```bash
-uv run livetrans
-```
+Open the installed app, or run `uv run livetrans` from a source checkout.
 
 The UI covers the common workflows: browse and queue videos, preview the plan and time estimate, run with
 progress and stop at any time, start and stop live translation, and download models after a disk-space check.
@@ -116,7 +136,8 @@ uv run livetrans batch ~/Movies --to text,speech --target vi --dry-run
 uv run livetrans batch ~/Movies --to text,speech --target vi --pick --download
 ```
 
-Run `livetrans <command> --help` for all options. Voice-over is currently available for Vietnamese only;
+From a source checkout, prefix commands with `uv run`; with the installed app, run the `livetrans` executable
+directly. Run `livetrans <command> --help` for all options. Voice-over is currently available for Vietnamese only;
 subtitles are available in all four languages.
 
 ### Batch output

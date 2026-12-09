@@ -8,7 +8,6 @@ from __future__ import annotations
 
 import asyncio
 import os
-import sys
 from typing import ClassVar
 
 from rich.text import Text
@@ -19,6 +18,7 @@ from textual.containers import Horizontal, Vertical
 from textual.screen import Screen
 from textual.widgets import Button, Checkbox, Footer, Header, Label, RichLog, Select
 
+from livetrans.config.runtime import self_command
 from livetrans.config.settings import get_settings, save_preferences
 from livetrans.domain.types import Lang
 from livetrans.i18n import _
@@ -40,9 +40,7 @@ def live_command(
     style: str = "natural",
 ) -> list[str]:
     cmd = [
-        sys.executable,
-        "-m",
-        "livetrans",
+        *self_command(),
         "live",
         "--source",
         source,

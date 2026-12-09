@@ -19,7 +19,8 @@ from typing import IO, Self
 import httpx
 from tenacity import Retrying, retry_if_exception_type, stop_after_delay, wait_fixed
 
-from livetrans.config.settings import get_settings
+from livetrans.config.runtime import bundled_tool
+from livetrans.config.settings import Settings, get_settings
 from livetrans.errors import ToolMissingError
 
 log = logging.getLogger(__name__)
@@ -32,6 +33,17 @@ INSTALL_HINT = (
 
 class _NotReadyError(Exception):
     pass
+
+
+def find_llama_server(binary: str | None = None) -> str | None:
+    """An explicit binary or LIVETRANS_LLAMA_SERVER wins; then the copy shipped with a packaged build
+    (a version known to work); then `llama-server` on PATH."""
+    configured = binary or get_settings().llama_server
+    default = Settings.model_fields["llama_server"].default
+    if configured != default:
+        return shutil.which(configured)
+    bundled = bundled_tool("llama-server")
+    return str(bundled) if bundled else shutil.which(configured)
 
 
 def _free_port() -> int:
@@ -58,7 +70,7 @@ class LlamaServer:
         """`draft_model_path`: a small model of the same family (shared tokenizer) proposes tokens the
         main model verifies in one pass -> same output, fewer slow steps (speculative decoding).
         `speculation`: a draft-free method instead, e.g. "ngram-cache" (reuses n-grams from the prompt)."""
-        exe = shutil.which(binary or get_settings().llama_server)
+        exe = find_llama_server(binary)
         if exe is None:
             raise ToolMissingError(f"`llama-server` not found. {INSTALL_HINT}")
         self.port = _free_port()

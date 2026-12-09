@@ -71,6 +71,7 @@ bench = ["jiwer>=4.0", "sacrebleu>=2.5", "psutil>=6", "soundfile>=0.13"]
 livetrans = "livetrans.cli.app:main"
 
 [dependency-groups]
+package = ["pyinstaller>=6.22"]   # packaging/build.py
 dev = [
     "pytest>=8",
     "pytest-asyncio>=1.0",

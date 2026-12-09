@@ -41,3 +41,22 @@ uv run pybabel update -i src/livetrans/i18n/locales/livetrans.pot -d src/livetra
 
 `test_every_ui_string_has_a_vietnamese_translation_with_the_same_placeholders` reports any untranslated text.
 Technical log lines, command help and benchmark reports stay in English and are not translated.
+
+## Packaging
+
+Installers are built with PyInstaller, plus Inno Setup on Windows:
+
+```bash
+uv run python packaging/build.py    # run on the target platform
+```
+
+The script fetches a pinned llama.cpp release (`LLAMA_CPP_BUILD`), installs the app with the platform's
+extras into `build/venv` (the development environment is left untouched), freezes it, and writes
+`dist/livetrans-<version>-macos-arm64.dmg` or `dist/livetrans-<version>-windows-x64-setup.exe`. On Windows,
+install [Inno Setup 6](https://jrsoftware.org/isinfo.php) first.
+
+The **Package** workflow builds both installers on GitHub Actions. Run it from the Actions tab, or push a
+version tag (`v*`) to attach the installers to a draft release for review before publishing.
+
+Code that starts the app again (live mode runs in a child process) must use
+`livetrans.config.runtime.self_command()`, since a packaged build has no `python -m livetrans`.
