@@ -51,6 +51,38 @@ def test_cues_split_at_pauses_and_sentence_ends():
     assert words_to_cues(words, "en") == [(0.0, 0.4, "Run!"), (0.8, 1.5, "Get down!"), (3.0, 3.3, "Now.")]
 
 
+def test_a_reply_that_cuts_in_gets_its_own_cue():
+    # one speaker's full question, then a reply with no pause at all (as recognized in a real run)
+    asked = [w(14.87, 15.79, "鍵はどこだ?"), w(15.97, 17.61, "持ってろって言っただろう。")]
+    assert [c[2] for c in words_to_cues([*asked, w(17.63, 18.07, "持ってないよ。")], "ja")] == [
+        "鍵はどこだ?",
+        "持ってろって言っただろう。",
+        "持ってないよ。",
+    ]
+    # a short breath after a sentence also ends the cue
+    said = [w(12.13, 13.07, "もう間に合わない。"), w(13.31, 13.93, "やめろ。")]
+    assert len(words_to_cues(said, "ja")) == 2
+    # the same in English, after a short fragment of the previous line
+    fragment = [
+        w(17.0, 17.4, " to"),
+        w(17.4, 17.6, " keep"),
+        w(17.6, 17.7, " it"),
+        w(17.7, 18.0, " with"),
+        w(18.0, 18.2, " you."),
+    ]
+    reply = [w(18.21, 18.4, " I"), w(18.4, 18.6, " don't"), w(18.6, 18.8, " have"), w(18.8, 19.0, " it!")]
+    assert [c[2] for c in words_to_cues([*fragment, *reply], "en")] == [
+        "to keep it with you.",
+        "I don't have it!",
+    ]
+    # quick shouts stay in one cue
+    shouts = [w(0.0, 0.2, " Go!"), w(0.25, 0.45, " Go!"), w(0.5, 0.7, " Go!")]
+    assert words_to_cues(shouts, "en") == [(0.0, 0.7, "Go! Go! Go!")]
+    # words of one sentence stay together
+    one = [w(0.0, 0.3, " I"), w(0.3, 0.6, " said"), w(0.6, 1.0, " no.")]
+    assert words_to_cues(one, "en") == [(0.0, 1.0, "I said no.")]
+
+
 def test_cues_respect_two_subtitle_lines_for_chinese():
     words = [w(i * 0.2, i * 0.2 + 0.2, "字") for i in range(40)]
     cues = words_to_cues(words, "zh")

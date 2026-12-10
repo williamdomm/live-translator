@@ -88,6 +88,21 @@ def max_chars(lang: str) -> int:
     return 32 if lang in CJK else 84
 
 
+def _sentence_break(current: Sequence[Word], nxt: Word, lang: str) -> bool:
+    """A finished sentence ends the cue when a short breath follows it, or when the cue already holds a
+    real line of speech: a reply that cuts in (no pause at all) then gets its own cue instead of being
+    shown, and translated, as the end of the other speaker's line. Quick shouts ("Go! Go!") stay
+    together so they do not flash by one word at a time."""
+    if not current[-1].text.strip().endswith(SENTENCE_END):
+        return False
+    chars = len("".join(w.text for w in current).strip())
+    return (
+        nxt.start - current[-1].end >= 0.15
+        or current[-1].end - current[0].start >= 1.0
+        or chars >= max_chars(lang) // 5
+    )
+
+
 def words_to_cues(
     words: Sequence[Word], lang: str, *, pause_s: float = 0.45, max_s: float = 7.0
 ) -> list[tuple[float, float, str]]:
@@ -108,7 +123,7 @@ def words_to_cues(
                 w.start - current[-1].end >= pause_s
                 or w.end - current[0].start > max_s
                 or joined > limit
-                or (current[-1].text.strip().endswith(SENTENCE_END) and w.start - current[-1].end >= 0.25)
+                or _sentence_break(current, w, lang)
             ):
                 flush()
         current.append(w)

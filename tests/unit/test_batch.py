@@ -115,6 +115,17 @@ def test_merge_cues_uses_gaps_between_cues():
     assert len(merge_cues(far, Lang.EN)) == 2
 
 
+def test_recognized_line_without_closing_punctuation_joins_the_next():
+    cut = [Cue(16.79, 17.35, "I told you"), Cue(17.91, 18.6, "to keep it with you."), Cue(18.61, 19.0, "Go.")]
+    merged = merge_cues(cut, Lang.EN, recognized=True)
+    assert [c.text for c in merged] == ["I told you to keep it with you.", "Go."]
+    # subtitle files often drop final periods: there it is no signal
+    assert len(merge_cues(cut[:2], Lang.EN)) == 2
+    # and a long pause still ends the line
+    late = [Cue(0, 1, "I told you"), Cue(2.5, 3, "Run.")]
+    assert len(merge_cues(late, Lang.EN, recognized=True)) == 2
+
+
 async def test_translate_cues_lookahead_resume_and_scene_cut():
     cues = [Cue(0, 1, "a"), Cue(1, 2, "b"), Cue(2, 3, "c"), Cue(40, 41, "d")]
     mt = FakeTranslator()

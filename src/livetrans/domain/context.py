@@ -161,12 +161,20 @@ def _join(a: str, b: str, lang: Lang | None) -> str:
 class SentenceMerger:
     """Holds a fragment that ends mid-sentence until the next one arrives (or max_wait_s passes)."""
 
-    def __init__(self, max_wait_s: float = 1.2, max_parts: int = 3, weak_wait_s: float | None = None) -> None:
+    def __init__(
+        self,
+        max_wait_s: float = 1.2,
+        max_parts: int = 3,
+        weak_wait_s: float | None = None,
+        bare_wait_s: float | None = None,
+    ) -> None:
         """`weak_wait_s`: shorter wait for a line that only ends with a comma. Recognizers put commas where
         the speaker paused, also between two people's lines, so for recognized speech only a short pause
-        counts as the same sentence."""
+        counts as the same sentence. `bare_wait_s`: wait for a line with no punctuation at its end at all;
+        recognizers close every finished sentence, so for recognized speech such a line was cut off."""
         self.max_wait_s = max_wait_s
         self.weak_wait_s = max_wait_s if weak_wait_s is None else weak_wait_s
+        self.bare_wait_s = bare_wait_s
         self.max_parts = max_parts
         self._wait = max_wait_s
         self._buf: list[Segment] = []
@@ -193,9 +201,13 @@ class SentenceMerger:
         self._buf.append(seg)
         last = self._buf[-1]
         strength = continuation(last.text, last.src_lang)
-        if strength and len(self._buf) < self.max_parts:
+        bare = self.bare_wait_s is not None and last.text.rstrip()[-1:].isalnum()
+        if (strength or bare) and len(self._buf) < self.max_parts:
             self._held_at = t if t_end is None else t_end
-            self._wait = self.max_wait_s if strength == 2 else self.weak_wait_s
+            if strength:
+                self._wait = self.max_wait_s if strength == 2 else self.weak_wait_s
+            else:
+                self._wait = self.bare_wait_s or 0.0
         else:
             out.append(self._merge())
         return out

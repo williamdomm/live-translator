@@ -41,8 +41,13 @@ def merge_cues(
     cues: Sequence[Cue], lang: Lang, max_gap_s: float = 1.2, *, recognized: bool = False
 ) -> list[Cue]:
     """`recognized`: the cues come from speech recognition, whose commas mark pauses rather than an
-    unfinished sentence; a comma then joins only across a pause of at most 0.4 s."""
-    merger = SentenceMerger(max_wait_s=max_gap_s, weak_wait_s=0.4 if recognized else None)
+    unfinished sentence; a comma then joins only across a pause of at most 0.4 s, and a line the
+    recognizer left without any closing punctuation (cut off mid-sentence) across at most 0.8 s."""
+    merger = SentenceMerger(
+        max_wait_s=max_gap_s,
+        weak_wait_s=0.4 if recognized else None,
+        bare_wait_s=0.8 if recognized else None,
+    )
     out: list[Cue] = []
 
     def emit(segs: list[Segment]) -> None:
