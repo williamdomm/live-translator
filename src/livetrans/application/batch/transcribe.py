@@ -10,6 +10,7 @@ heard), and cue times come from the recognized words. The audio is read in block
 from __future__ import annotations
 
 from collections.abc import Callable
+from dataclasses import dataclass
 from typing import Protocol
 
 import numpy as np
@@ -23,6 +24,7 @@ CHUNK_PAD_S = 0.2  # audio kept around each chunk so word edges are not clipped
 TARGET_RMS = 0.1  # about -20 dBFS: quiet dialogue is raised to normal level before recognition
 MAX_GAIN = 8.0
 DETECT_S = 30.0  # speech used to decide the film's language
+MIN_WORD_S = 0.05
 
 Progress = Callable[[str, float, float], None]  # (phase, done, total) in seconds of audio
 
@@ -92,6 +94,56 @@ def _decide_language(path: str, chunks: list[Region], stt: WordRecognizer, allow
     return max(votes, key=lambda k: votes[k]) if votes else None
 
 
+@dataclass(frozen=True)
+class Speech:
+    """Where people speak in a film, and the chunks the recognizer will hear."""
+
+    regions: list[Region]
+    chunks: list[Region]
+
+
+def find_speech(path: str, vad: FrameVad, progress: Progress | None = None) -> Speech:
+    regions = detect_speech(path, vad, progress)
+    return Speech(regions, group_regions(regions))
+
+
+def decide_language(path: str, speech: Speech, stt: WordRecognizer, allowed: set[str]) -> str | None:
+    return _decide_language(path, speech.chunks, stt, allowed)
+
+
+def recognize(
+    path: str,
+    speech: Speech,
+    stt: WordRecognizer,
+    language: str | None,
+    progress: Progress | None = None,
+    *,
+    word_level: bool = True,
+) -> list[TimedText]:
+    """Speech-timed cues (start of the first word, end of the last) for every chunk of speech."""
+    total = sum(b - a for a, b in speech.chunks)
+    done = 0.0
+    cues: list[TimedText] = []
+    for a, b in speech.chunks:
+        start = max(0.0, a - CHUNK_PAD_S)
+        audio = _level(_read(path, start, b + CHUNK_PAD_S))
+        words, _ = stt.transcribe_words(audio, language, word_level=word_level)
+        inside = [r for r in speech.regions if r[1] > a and r[0] < b]
+        by_region: dict[Region, list[Word]] = {}
+        for w in words:
+            if w.start >= len(audio) / SR:  # after the audio it was given: invented
+                continue
+            placed = _place(Word(start + w.start, start + w.end, w.text), inside)
+            if placed:
+                by_region.setdefault(placed[0], []).append(placed[1])
+        for region in sorted(by_region):  # a pause the detector heard always ends a cue
+            cues += words_to_cues(by_region[region], language or "")
+        done += b - a
+        if progress:
+            progress("recognize", done, total)
+    return cues
+
+
 def transcribe_film(
     path: str,
     stt: WordRecognizer,
@@ -102,41 +154,27 @@ def transcribe_film(
     languages: set[str] | None = None,
     word_level: bool = True,
 ) -> tuple[list[TimedText], str | None]:
-    """Speech-timed cues (start of the first word, end of the last) and the film's language."""
-    regions = detect_speech(path, vad, progress)
-    chunks = group_regions(regions)
-    if not chunks:
+    """One recognizer for the whole film: find speech, decide the language, recognize."""
+    speech = find_speech(path, vad, progress)
+    if not speech.chunks:
         return [], language
-    language = language or _decide_language(path, chunks, stt, languages or {"vi", "en", "ja", "zh"})
-    total = sum(b - a for a, b in chunks)
-    done = 0.0
-    cues: list[TimedText] = []
-    for a, b in chunks:
-        start = max(0.0, a - CHUNK_PAD_S)
-        words, _ = stt.transcribe_words(
-            _level(_read(path, start, b + CHUNK_PAD_S)), language, word_level=word_level
-        )
-        inside = [r for r in regions if r[1] > a and r[0] < b]
-        by_region: dict[Region, list[Word]] = {}
-        for w in words:
-            placed = _place(Word(start + w.start, start + w.end, w.text), inside)
-            if placed:
-                by_region.setdefault(placed[0], []).append(placed[1])
-        for region in sorted(by_region):  # a pause the detector heard always ends a cue
-            cues += words_to_cues(by_region[region], language or "")
-        done += b - a
-        if progress:
-            progress("recognize", done, total)
-    return cues, language
+    language = language or decide_language(path, speech, stt, languages or {"vi", "en", "ja", "zh"})
+    return recognize(path, speech, stt, language, progress, word_level=word_level), language
 
 
 def _place(w: Word, regions: list[Region]) -> tuple[Region, Word] | None:
-    """The detected speech region a word belongs to, with the word kept inside it: Whisper's word times can
-    drift into the silence around a line, which would make the subtitle appear early or linger."""
+    """The detected speech region a word belongs to, with the word kept inside it: word times can drift
+    into the silence around a line, which would make the subtitle appear early or linger. A word whose
+    time misses every region (a misaligned timestamp) goes to the nearest one; the recognizer heard it in
+    this chunk, so its text is kept."""
     if not regions:
         return None
-    best = max(regions, key=lambda r: min(w.end, r[1]) - max(w.start, r[0]))
-    start, end = max(w.start, best[0]), min(w.end, best[1])
-    if end <= start:  # entirely outside any speech: a hallucinated word
-        return None
+
+    def distance(r: Region) -> float:
+        overlap = min(w.end, r[1]) - max(w.start, r[0])
+        return -overlap if overlap > 0 else min(abs(w.start - r[1]), abs(r[0] - w.end))
+
+    best = min(regions, key=distance)
+    start = min(max(w.start, best[0]), best[1] - MIN_WORD_S)
+    end = max(min(w.end, best[1]), start + MIN_WORD_S)
     return best, Word(start, end, w.text)

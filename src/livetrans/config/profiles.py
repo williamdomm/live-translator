@@ -39,6 +39,8 @@ class Profile(BaseModel):
     kv_cache_type: str | None = None  # e.g. "q8_0": half the KV memory; needs flash attention
     summary_every: int = 0  # lines between scene summaries (0 = off)
     alternatives: dict[str, list[str]] = {}  # benchmarked against
+    # batch recognizer per film language, overriding batch_stt (which also detects the language)
+    batch_stt_by_lang: dict[str, str] = {}
     gpu_memory_mb: int | None = None  # a model larger than ~3/4 of this is split between GPU and CPU
     # rough speeds for batch time estimates
     est_mt_s_per_line: float = 1.0
@@ -53,6 +55,9 @@ PROFILES: dict[str, Profile] = {
         # for Whisper turbo, and fewer errors on vi (4.4 vs 8.0 %) / ja (4.3 vs 6.2 %) (bench stt).
         stt="cohere-nano",
         batch_stt="whisper-turbo-mlx",
+        # Qwen3-ASR: 2.4x fewer Chinese and ~2x fewer English errors than Whisper turbo on a loud action
+        # scene, cue starts within 0.05 s, ~2x faster; worse on Japanese, so Whisper keeps ja / vi.
+        batch_stt_by_lang={"zh": "qwen3-asr-0.6b", "en": "qwen3-asr-0.6b"},
         mt="hymt3-7b-q4",  # M1 8 GB: hymt3-1.8b-q4
         # Speculative decoding measured useless here: Hy-MT3-1.8B and -7B have different tokenizers
         # (llama.cpp refuses the pair) and n-gram speculation was slower (docs/latency.md).
@@ -81,6 +86,7 @@ PROFILES: dict[str, Profile] = {
         name="win-940mx",
         stt="cohere-nano",  # CPU: 0.87 s per line on the M1's CPU; expect ~2x that on a 7th-gen i5
         batch_stt="whisper-turbo-ct2",  # offline: accuracy over speed
+        batch_stt_by_lang={"zh": "qwen3-asr-0.6b", "en": "qwen3-asr-0.6b"},  # CPU through PyTorch
         mt="hymt3-1.8b-q4",  # llama-server, full offload to the 940MX; short prompt
         gpu_memory_mb=2048,  # 7B ("best" quality) then runs partly on the CPU: slow, overnight
         live_partials_s=None,  # STT runs on the CPU here: enable after measuring on the real laptop
@@ -109,6 +115,10 @@ def with_quality(profile: Profile, quality: Quality | None) -> Profile:
     if quality is None or QUALITY_MT[quality] == profile.mt:
         return profile
     return profile.model_copy(update={"mt": QUALITY_MT[quality]})
+
+
+def batch_recognizer(profile: Profile, language: str) -> str:
+    return profile.batch_stt_by_lang.get(language, profile.batch_stt)
 
 
 def live_model(profile: Profile) -> str:

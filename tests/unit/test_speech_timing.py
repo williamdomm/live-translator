@@ -1,4 +1,4 @@
-"""Batch speech recognition: speech found first, cues timed like professional subtitles."""
+"""Batch speech recognition: speech found first, cues timed for reading."""
 
 import numpy as np
 import pytest
@@ -142,3 +142,63 @@ def test_transcribe_film_hears_only_speech_in_one_language(tmp_path):
     assert [c[2] for c in cues] == ["行け", "行け"]  # the word in the silence was dropped
     assert cues[0][0] == pytest.approx(2.0, abs=0.3) and cues[1][0] == pytest.approx(30.0, abs=0.3)
     assert seen[-1][0] == "recognize" and seen[-1][1] == pytest.approx(seen[-1][2])
+
+
+def test_aligned_words_get_back_their_punctuation_and_spaces():
+    from livetrans.adapters.stt.qwen import attach_text
+
+    en = attach_text(
+        "Run! Get down, now.",
+        [
+            {"text": "Run", "start_time": 0.0, "end_time": 0.3},
+            {"text": "Get", "start_time": 0.6, "end_time": 0.8},
+            {"text": "down", "start_time": 0.8, "end_time": 1.1},
+            {"text": "now", "start_time": 1.3, "end_time": 1.5},
+        ],
+        offset=10.0,
+    )
+    assert "".join(w.text for w in en) == "Run! Get down, now."
+    assert [w.text for w in en] == ["Run!", " Get", " down,", " now."]
+    assert en[0].start == 10.0 and en[-1].end == 11.5
+
+    zh = attach_text(
+        "快跑！趴下。",
+        [{"text": c, "start_time": i * 0.2, "end_time": i * 0.2 + 0.2} for i, c in enumerate("快跑趴下")],
+    )
+    assert [w.text for w in zh] == ["快", "跑！", "趴", "下。"]
+
+
+def test_batch_uses_the_recognizer_mapped_to_the_film_language(monkeypatch, tmp_path):
+    from livetrans.adapters.stt import factory
+    from livetrans.application.batch import engines as eng
+    from livetrans.config.profiles import PROFILES, batch_recognizer
+
+    mac = PROFILES["mac-m1"]
+    assert batch_recognizer(mac, "zh") == batch_recognizer(mac, "en") == "qwen3-asr-0.6b"
+    assert batch_recognizer(mac, "ja") == batch_recognizer(mac, "vi") == mac.batch_stt
+
+    loaded, released = [], []
+
+    class Fake:
+        def __init__(self, name: str) -> None:
+            self.name = name
+
+        def transcribe_words(self, audio, language, *, word_level=True):
+            return [], language
+
+        def detect_language(self, audio):
+            return {}
+
+        def release(self) -> None:
+            released.append(self.name)
+
+    monkeypatch.setattr(factory, "load", lambda c, path, **kw: loaded.append(c.name) or Fake(c.name))
+    monkeypatch.setattr(eng, "resolve", lambda c, allow: c.repo)
+    monkeypatch.setattr(eng, "cached_repos", set)
+    monkeypatch.setattr(eng, "is_on_disk", lambda c, cached=None: c.name == "qwen3-asr-0.6b")
+    with eng.Engines(mac, False, tmp_path) as engines:
+        detector = engines.transcriber()  # only Qwen is on disk: it detects the language
+        assert detector.name == "qwen3-asr-0.6b"
+        assert engines.transcriber("zh") is detector  # same model: no reload
+        assert engines.transcriber("ja").name == mac.batch_stt  # Japanese: switch, releasing Qwen
+    assert loaded == ["qwen3-asr-0.6b", mac.batch_stt] and released[0] == "qwen3-asr-0.6b"

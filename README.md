@@ -105,7 +105,8 @@ can be overridden with `--profile` or `LIVETRANS_PROFILE`.
 | Stage | `mac-m1` (Apple M1, 16 GB) | `win-940mx` (GeForce 940MX, 2 GB VRAM) |
 |---|---|---|
 | Speech recognition, live | Cohere Transcribe 2 Nano (GPU) | Cohere Transcribe 2 Nano (CPU) |
-| Speech recognition, batch | Whisper large-v3-turbo (MLX) | Whisper large-v3-turbo (CTranslate2, int8) |
+| Speech recognition, batch: Chinese, English | Qwen3-ASR 0.6B + Qwen3-ForcedAligner (GPU) | Qwen3-ASR 0.6B + Qwen3-ForcedAligner (CPU) |
+| Speech recognition, batch: Japanese, Vietnamese | Whisper large-v3-turbo (MLX) | Whisper large-v3-turbo (CTranslate2, int8) |
 | Translation, batch | Hy-MT3-7B Q4 (llama.cpp) | Hy-MT3-1.8B Q4 (llama.cpp) |
 | Translation, live | Hy-MT3-1.8B Q4 (llama.cpp) | Hy-MT3-1.8B Q4 (llama.cpp) |
 | Vietnamese voice-over | VieNeu-TTS v3 Turbo (int8) | VieNeu-TTS v3 Turbo (fp32) |

@@ -386,30 +386,42 @@ def bench_subs(
     fast), start error, cues lingering after the speech, and cues with no speech under them."""
     import time
 
-    from livetrans.adapters.stt.factory import load
     from livetrans.adapters.vad.silero import SileroVad
-    from livetrans.application.batch.transcribe import transcribe_film
+    from livetrans.application.batch.engines import Engines
+    from livetrans.application.batch.transcribe import decide_language, find_speech, recognize
     from livetrans.application.bench.subtitles import score
-    from livetrans.config.catalog import resolve
     from livetrans.domain.speech_timing import finish_timing
 
-    c = CANDIDATES[get_profile(profile).batch_stt]
-    stt = load(c, resolve(c, download))
-    table = Table(
-        "file", "language", "caught", "short", "quiet", "start error", "lingering", "phantom", "time"
+    prof = get_profile(profile)
+    cols = (
+        "file",
+        "model",
+        "language",
+        "caught",
+        "short",
+        "quiet",
+        "start error",
+        "lingering",
+        "phantom",
+        "time",
     )
-    for truth_path in sorted(folder.glob("*.json")):
-        truth = json.loads(truth_path.read_text(encoding="utf-8"))
-        t0 = time.perf_counter()
-        cues, lang = transcribe_film(str(truth_path.with_suffix(".wav")), stt, SileroVad(), None)
-        s = score(finish_timing(cues), truth, lang or "en").summary()
-        kinds = s["by_kind"]
-        table.add_row(
-            truth_path.stem, str(lang), s["caught"], kinds.get("short", "-"), kinds.get("quiet", "-"),
-            f"{s['start_error_median_s']} s", str(s["lingering_cues"]), str(s["phantom_cues"]),
-            f"{time.perf_counter() - t0:.0f} s",
-        )  # fmt: skip
-    console.print(f"{c.name} on {folder}")
+    table = Table(*cols)
+    with Engines(prof, download, get_settings().models_dir.parent / "logs") as engines:
+        for truth_path in sorted(folder.glob("*.json")):
+            truth = json.loads(truth_path.read_text(encoding="utf-8"))
+            wav = str(truth_path.with_suffix(".wav"))
+            t0 = time.perf_counter()
+            speech = find_speech(wav, SileroVad())  # the same steps as a batch run
+            lang = decide_language(wav, speech, engines.transcriber(), {x.value for x in Lang})
+            cues = recognize(wav, speech, engines.transcriber(lang), lang)
+            s = score(finish_timing(cues), truth, lang or "en").summary()
+            kinds = s["by_kind"]
+            table.add_row(
+                truth_path.stem, engines.transcriber_name or "?", str(lang), s["caught"],
+                kinds.get("short", "-"), kinds.get("quiet", "-"), f"{s['start_error_median_s']} s",
+                str(s["lingering_cues"]), str(s["phantom_cues"]), f"{time.perf_counter() - t0:.0f} s",
+            )  # fmt: skip
+    console.print(f"{prof.name} on {folder}")
     console.print(table)
 
 

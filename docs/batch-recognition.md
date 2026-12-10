@@ -19,9 +19,12 @@ Batch mode works in six steps
 2. **Recognize only the speech.** Speech regions are packed into chunks of at most 25 s. Each chunk is
    level-normalized (quiet lines are raised to about -20 dBFS) and recognized on its own, with word
    timestamps. Whisper never hears a minute of music alone, so it has nothing to invent text over.
-3. **One language per film.** Whisper's language detector runs on the first ~30 s of speech, and only the
-   app's four languages count. A short shout can no longer switch one line to another language. Chinese
-   output is kept in Simplified characters.
+3. **One language per film, and the recognizer that is best for it.** The language is detected once from the
+   first ~30 s of speech, and only the app's four languages count, so a short shout cannot switch one line
+   to another language. Chinese and English films are then recognized by Qwen3-ASR 0.6B, with word times
+   from Qwen3-ForcedAligner; Japanese and Vietnamese films by Whisper large-v3-turbo (the aligner does not
+   cover Vietnamese, and Qwen3-ASR was less accurate on Japanese, below). Only one recognizer is in
+   memory at a time. Whisper's Chinese output is kept in Simplified characters.
 4. **Words inside speech.** A recognized word is clamped to the speech region it belongs to; a word that
    falls entirely outside detected speech is dropped as invented.
 5. **Cue boundaries.** A cue ends at a pause the detector heard, at a pause of
@@ -62,6 +65,25 @@ the share of lines caught is optimistic; use the numbers to compare versions.
 Speed: word timestamps cost about 80% more recognition time per second of speech than segment timestamps,
 but only speech is recognized. Films are typically about half dialogue, so the total stays close to the
 previous whole-film pass (real-time factor about 0.15 on the M1).
+
+### Recognizer per language
+
+Same scene, transcript error rate (WER for English, CER for Japanese and Chinese; lower is better) and
+the full pipeline's subtitle scores:
+
+| | Whisper large-v3-turbo | Qwen3-ASR 0.6B | Qwen3-ASR 1.7B |
+|---|---|---|---|
+| English error rate | 10.6% | **5.8%** | 6.7% |
+| Japanese error rate | **15.4%** | 21.7% | 17.1% |
+| Chinese error rate | 8.3% | 3.4% | **2.8%** |
+| English: caught, start error | 18/19, 0.17 s | **19/19, 0.07 s** | 19/19, 0.12 s |
+| Chinese: caught, start error | 18/19, 0.62 s | **18/19, 0.05 s** | 18/19, 0.06 s |
+| Japanese: caught | **17/19** | 11/19 | 15/19 |
+| Recognition time for the 108 s scene (M1 GPU) | 10–15 s | **5–6 s** | 12–14 s |
+
+Qwen3-ASR 0.6B is used for Chinese and English. The 1.7B model is no better on those languages, is 2.6
+times larger and slower, and still trails Whisper on Japanese. On a CPU (the M1's), Qwen3-ASR 0.6B
+recognized the scene in 18–28 s.
 
 Alternatives measured on the same set and not adopted:
 

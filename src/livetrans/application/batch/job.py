@@ -226,7 +226,7 @@ class _Job:
             return cues
         if plan.source == "audio":
             from livetrans.adapters.vad.silero import SileroVad
-            from livetrans.application.batch.transcribe import transcribe_film
+            from livetrans.application.batch.transcribe import decide_language, find_speech, recognize
 
             wav = self.work / "audio16k.wav"
             self.log(_("  extracting audio…"))
@@ -238,14 +238,12 @@ class _Job:
                 if phase == "recognize":
                     self._report("speech", done, total)
 
-            segs, detected = transcribe_film(
-                str(wav),
-                self.engines.transcriber(),
-                SileroVad(),
-                plan.source_lang.value if plan.source_lang else None,
-                progress,
-                languages={lang.value for lang in Lang},
-            )
+            speech = find_speech(str(wav), SileroVad())
+            detected = plan.source_lang.value if plan.source_lang else None
+            if detected is None and speech.chunks:
+                allowed = {lang.value for lang in Lang}
+                detected = decide_language(str(wav), speech, self.engines.transcriber(), allowed)
+            segs = recognize(str(wav), speech, self.engines.transcriber(detected), detected, progress)
             if plan.info.duration:
                 speeds.record(
                     self.engines.profile, "stt_rtf", (time.perf_counter() - started) / plan.info.duration

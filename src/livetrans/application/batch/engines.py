@@ -8,8 +8,8 @@ from pathlib import Path
 from types import TracebackType
 from typing import Any, Self
 
-from livetrans.config.catalog import CANDIDATES, resolve
-from livetrans.config.profiles import Profile
+from livetrans.config.catalog import CANDIDATES, cached_repos, is_on_disk, resolve
+from livetrans.config.profiles import Profile, batch_recognizer
 from livetrans.domain.types import Lang, Style
 from livetrans.errors import ModelNotAvailableError, UnsupportedError
 
@@ -46,6 +46,7 @@ class Engines:
         self._memory: Any = None
         self._memory_tried = False
         self._stt: Any = None
+        self._stt_name: str | None = None
         self._synth: Any = None
 
     def __enter__(self) -> Self:
@@ -61,7 +62,7 @@ class Engines:
         if self._stt is not None and hasattr(self._stt, "release"):
             self._stt.release()
         if self._stt is not None:
-            self._stt = None
+            self._stt = self._stt_name = None
             _collect()
 
     def release_translator(self) -> None:
@@ -133,19 +134,33 @@ class Engines:
                     log.info("optional glossary/summary model not on disk (%s); translating without it", exc)
         return self._memory
 
-    def transcriber(self) -> Any:
+    def transcriber(self, language: str | None = None) -> Any:
+        """The batch recognizer for a film language; without one, the recognizer used to detect it (the
+        profile's default if it is on disk, else one that is). Switching releases the previous one."""
         self._only("stt")
+        name = batch_recognizer(self.profile, language) if language else self._detector()
+        if self._stt is not None and name != self._stt_name:
+            self.release_transcriber()
         if self._stt is None:
             from livetrans.adapters.stt.factory import load
 
-            c = CANDIDATES[self.profile.batch_stt]
-            stt = load(c, resolve(c, self.allow_download))
+            c = CANDIDATES[name]
+            stt = load(c, resolve(c, self.allow_download), allow_download=self.allow_download)
             if not hasattr(stt, "transcribe_words"):
-                raise UnsupportedError(
-                    f"{c.name} cannot produce timestamps; use a Whisper model for batch_stt"
-                )
-            self._stt = stt
+                raise UnsupportedError(f"{c.name} cannot produce timestamps; use another model for batch_stt")
+            self._stt, self._stt_name = stt, name
         return self._stt
+
+    @property
+    def transcriber_name(self) -> str | None:
+        return self._stt_name
+
+    def _detector(self) -> str:
+        if self._stt_name:  # whichever is loaded can detect the language
+            return self._stt_name
+        options = [self.profile.batch_stt, *self.profile.batch_stt_by_lang.values()]
+        cached = cached_repos()
+        return next((n for n in options if is_on_disk(CANDIDATES[n], cached)), self.profile.batch_stt)
 
     def synth(self, target: Lang) -> Any:
         check_speech_supported(target)

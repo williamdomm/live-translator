@@ -15,8 +15,10 @@ from pydantic import BaseModel, ConfigDict
 from livetrans.config.settings import get_settings
 from livetrans.errors import ModelNotAvailableError
 
-Stage = Literal["mt", "stt", "tts", "isolator"]
-Backend = Literal["llama-server", "cohere", "crispasr", "mlx-whisper", "faster-whisper", "vieneu", "inworld"]
+Stage = Literal["mt", "stt", "aligner", "tts", "isolator"]
+Backend = Literal[
+    "llama-server", "cohere", "qwen-asr", "crispasr", "mlx-whisper", "faster-whisper", "vieneu", "inworld"
+]
 Prompt = Literal["", "hymt", "hymt-lite", "chat"]
 
 
@@ -119,6 +121,24 @@ _ALL = [
         note="live STT (macOS GPU / Windows CPU): no 30 s window, vi/en/ja/zh",
     ),
     Candidate(
+        name="qwen3-asr-0.6b",
+        stage="stt",
+        backend="qwen-asr",
+        repo="Qwen/Qwen3-ASR-0.6B-hf",
+        size_mb=1492,
+        license="Apache-2.0",
+        note="batch STT candidate: far stronger than Whisper on Chinese and on noisy audio (Qwen's tables)",
+    ),
+    Candidate(
+        name="qwen3-aligner-0.6b",
+        stage="aligner",
+        backend="qwen-asr",
+        repo="Qwen/Qwen3-ForcedAligner-0.6B-hf",
+        size_mb=1750,
+        license="Apache-2.0",
+        note="word timestamps for Qwen3-ASR (zh/en/ja; not vi)",
+    ),
+    Candidate(
         name="cohere-nano-gguf",
         stage="stt",
         backend="crispasr",
@@ -155,6 +175,23 @@ CANDIDATES: dict[str, Candidate] = {c.name: c for c in _ALL}
 def repo_folder(c: Candidate) -> Path:
     """`<models dir>/<owner>--<name>`: where a whole repo may be placed instead of the HF cache."""
     return get_settings().models_dir / c.repo.replace("/", "--")
+
+
+def cached_repos() -> set[str]:
+    from huggingface_hub import scan_cache_dir
+
+    try:
+        return {repo.repo_id for repo in scan_cache_dir().repos}
+    except Exception:  # no cache folder yet
+        return set()
+
+
+def is_on_disk(c: Candidate, cached: set[str] | None = None) -> bool:
+    if c.file:
+        return (get_settings().models_dir / c.file).exists()
+    return (
+        c.repo in (cached_repos() if cached is None else cached) or (repo_folder(c) / "config.json").exists()
+    )
 
 
 def resolve(c: Candidate, allow_download: bool) -> str:

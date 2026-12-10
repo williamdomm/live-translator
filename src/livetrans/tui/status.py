@@ -5,7 +5,7 @@ from __future__ import annotations
 import shutil
 from pathlib import Path
 
-from livetrans.config.catalog import Candidate, repo_folder, resolve
+from livetrans.config.catalog import CANDIDATES, Candidate, is_on_disk, resolve
 from livetrans.config.profiles import Profile
 from livetrans.config.settings import get_settings
 
@@ -17,19 +17,8 @@ def free_gb(path: Path | None = None) -> float:
     return shutil.disk_usage(p).free / 1e9
 
 
-def cached_repos() -> set[str]:
-    from huggingface_hub import scan_cache_dir
-
-    try:
-        return {repo.repo_id for repo in scan_cache_dir().repos}
-    except Exception:  # no cache folder yet
-        return set()
-
-
 def is_downloaded(c: Candidate, cached: set[str]) -> bool:
-    if c.file:
-        return (get_settings().models_dir / c.file).exists()
-    return c.repo in cached or (repo_folder(c) / "config.json").exists()
+    return is_on_disk(c, cached)
 
 
 def profile_models(profile: Profile) -> set[str]:
@@ -37,6 +26,9 @@ def profile_models(profile: Profile) -> set[str]:
     names |= {n for n in (profile.live_mt, profile.live_draft_mt, profile.spec_draft_mt) if n}
     if profile.memory_llm:
         names.add(profile.memory_llm)
+    names |= set(profile.batch_stt_by_lang.values())
+    if any(CANDIDATES[n].backend == "qwen-asr" for n in names):
+        names.add("qwen3-aligner-0.6b")  # the recognizer's word timestamps come from it
     return names
 
 
