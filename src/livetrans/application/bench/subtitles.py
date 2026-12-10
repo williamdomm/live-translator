@@ -1,7 +1,7 @@
 """Score timed transcripts against a ground truth (bench/tools/make_action_test.py writes one).
 
 A truth line counts as caught when the cues overlapping it (with 0.5 s of slack) contain at least 60% of its
-words (characters for Japanese and Chinese). Timing is judged like a subtitle editor would: how far a cue
+words (characters for Japanese and Chinese). Timing is judged by what a viewer sees: how far a cue
 starts from the speech, and how long it stays on screen after the speech it shows has ended.
 """
 

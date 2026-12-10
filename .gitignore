@@ -12,3 +12,6 @@ bench_results/
 bench/data/clips/
 bench/data/stt_clips.jsonl
 *.log
+
+# private product notes (specs, requirements, decisions)
+meta/

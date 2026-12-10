@@ -21,9 +21,9 @@ Vietnamese voice-over. Every model runs on your own machine: no cloud services, 
     writes a copy of the video with the new tracks added.
 - **Best available source**: batch mode prefers existing text subtitles (a sidecar `.srt` or an embedded
   track) and falls back to speech recognition only when none exist.
-- **Speech-first recognition with professional timing**: speech is detected before recognition, so short
-  shouts and quiet lines are kept and no text is invented over music. Subtitles follow common streaming
-  rules: they appear with the speech, stay long enough to read, and leave shortly after it ends. See
+- **Speech-first recognition with precise timing**: speech is detected before recognition, so short
+  shouts and quiet lines are kept and no text is invented over music. Subtitles appear with the speech, stay
+  long enough to read, and leave shortly after it ends. See
   [docs/batch-recognition.md](docs/batch-recognition.md).
 - **Context-aware translation**: lines split across subtitles are merged, the surrounding lines of the scene
   are sent with each request, and names and forms of address stay consistent across the film.
@@ -39,6 +39,63 @@ Vietnamese voice-over. Every model runs on your own machine: no cloud services, 
 |---|---|---|
 | Live | System audio, or on-screen subtitles (OCR) | Subtitle overlay and/or voice-over |
 | Batch | Video files or folders | `.srt`, voice-over track, `.mkv` with the new tracks |
+
+## How it works
+
+### Batch pipeline
+
+```
+video ─► best source: subtitle file ─► embedded text subtitles ─► audio
+                                                                   │
+            voice activity detection (Silero) finds every line of speech, even one-word shouts
+                                                                   │
+            speech packed into ≤ 25 s chunks, level-normalized, recognized with word timestamps
+                                                                   │
+            cues cut at pauses, sentence ends, 7 s and two subtitle lines
+                                                                   ▼
+   split sentences merged ─► translated with scene context ─► timed for reading ─► .srt
+                                         │
+                                         └─► Vietnamese voice-over, fitted to each line ─► .mkv
+```
+
+- **Speech first, then recognition.** The recognizer only hears detected speech, so it never invents
+  lines over music, hears each short line on its own, and its word timestamps are kept inside the speech
+  they belong to. The film's language is decided once from its first half-minute of speech.
+- **Subtitles timed for reading.** A cue appears with the speech, stays at least 5/6 s and long enough to
+  read at 17 characters per second, leaves at most 0.6 s after the speech ends, never exceeds 7 s, and
+  keeps a two-frame gap to the next cue.
+- **Translation with memory.** Lines split across subtitles are merged first. Each request carries the
+  scene's earlier lines with their translations, the film's names glossary, forms of address already used
+  and, on larger machines, a running scene summary and the next lines. The prompt is ordered from the
+  most stable to the most variable part, so llama.cpp reuses its cache and only the new line is processed.
+- **One heavy model at a time.** Speech recognition, translation and voice-over run as separate stages;
+  starting one releases the others, which keeps a full batch run near 3.3 GB on a 16 GB Mac.
+- **Resumable.** Every stage writes its result next to the output, so a stopped run continues where it
+  stopped, including halfway through a translation.
+
+### Live pipeline
+
+```
+system audio ─► voice activity detection ─► speech recognition ──┐
+                                                                  ├─► sentence merger ─► streaming translation
+on-screen subtitles ─► change detection ─► OCR ──────────────────┘          │
+                                                                  ┌──────────┴──────────┐
+                                                                  ▼                     ▼
+                                                       overlay on the video     voice-over (others ducked)
+```
+
+The app's own audio is excluded from capture, and the overlay is excluded from screen capture, so neither
+is translated again. On faster machines, a draft translation appears while the line is still being
+spoken and is replaced by the final one.
+
+### Design
+
+- **Ports and adapters.** Pure domain logic (context, timing, progress) sits behind typed ports; every
+  library and OS API lives in an adapter, imported lazily, so each machine installs only what it uses.
+- **Hardware profiles.** One profile per reference machine picks the model and tuning for every stage;
+  speeds measured on each machine refine later time estimates.
+- **Measured, not assumed.** Latency, memory and subtitle accuracy have repeatable benchmarks
+  (`livetrans bench`), and the numbers are in [docs/](docs).
 
 ## Models
 

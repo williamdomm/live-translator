@@ -1,13 +1,13 @@
-"""From speech-probability frames and word timestamps to subtitle cues, the way subtitle editors time them.
+"""From speech-probability frames and word timestamps to readable, precisely timed subtitle cues.
 
 1. `speech_regions`: where people speak, from a voice-activity detector, tuned to keep short shouts and quiet
    lines (low onset threshold, hysteresis, short minimum length).
 2. `group_regions`: regions packed into chunks of at most ~25 s for the recognizer, which then never hears
    long stretches of music (where Whisper invents text) and hears each short line on its own.
 3. `words_to_cues`: recognized words split into cues at pauses, sentence ends and length limits.
-4. `finish_timing`: final on-screen times following common streaming-service rules: a cue appears with the
-   speech, stays long enough to be read, never stays more than a moment after the speech ends, never
-   exceeds 7 s, and leaves a short gap before the next cue.
+4. `finish_timing`: final on-screen times: a cue appears with the speech, stays long enough to be read,
+   never stays more than a moment after the speech ends, never exceeds 7 s, and leaves a short gap before
+   the next cue.
 """
 
 from __future__ import annotations

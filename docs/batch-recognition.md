@@ -9,7 +9,7 @@ That causes three visible faults: it invents lines over music (which then stay o
 window), it skips short or quiet lines next to loud effects, and its segment times snap to its window grid,
 so a subtitle can appear seconds early or stay up through a long silence.
 
-Batch mode now works the way professional subtitle tools do
+Batch mode works in six steps
 ([`application/batch/transcribe.py`](../src/livetrans/application/batch/transcribe.py),
 [`domain/speech_timing.py`](../src/livetrans/domain/speech_timing.py)):
 
@@ -24,7 +24,7 @@ Batch mode now works the way professional subtitle tools do
    output is kept in Simplified characters.
 4. **Words inside speech.** A recognized word is clamped to the speech region it belongs to; a word that
    falls entirely outside detected speech is dropped as invented.
-5. **Cues like a subtitle editor would make them.** A cue ends at a pause the detector heard, at a pause of
+5. **Cue boundaries.** A cue ends at a pause the detector heard, at a pause of
    0.45 s between words, at a sentence end, after 7 s, or at two subtitle lines (42 characters per line, 16
    for Japanese and Chinese).
 6. **Final on-screen timing** (applied to the translated text): at least 5/6 s on screen, long enough to read
