@@ -272,7 +272,7 @@ class _Job:
 
         suffix = "" if self.opts.style is Style.NATURAL else f".{self.opts.style.value}"
         tr_json = self.work / f"translated.{self.target.value}{suffix}.json"
-        merged = merge_cues(cues, src_lang)
+        merged = merge_cues(cues, src_lang, recognized=self.plan.source == "audio")
         done = load_json(tr_json) if tr_json.exists() and not self.opts.force else []
         if done:
             self.log(

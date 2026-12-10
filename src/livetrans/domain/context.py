@@ -96,20 +96,54 @@ _EN_CONNECTORS = {
     "while",
 }
 _CJK = {Lang.JA, Lang.ZH}
+_SENTENCE_END = tuple("。！？!?.")
+# Line endings that leave a sentence hanging. Endings that also close sentences in everyday speech are left
+# out on purpose: Chinese 的 ("我会去的"), 在 ("我在"), 对 ("right"); Vietnamese "mà" ("Đi mà!").
+_JA_HANGING = (
+    "けれども", "けれど", "けど", "ながら", "のに", "ので", "から", "ても", "でも", "たら", "れば", "なら",
+    "て", "で", "が", "し",
+)  # fmt: skip
+_ZH_HANGING = (
+    "因为", "所以", "但是", "可是", "如果", "要是", "虽然", "而且", "并且", "然后", "还有", "不过", "或者",
+    "以及", "等到", "的话", "把", "被", "给", "跟", "和", "就",
+)  # fmt: skip
+_VI_HANGING = {
+    "thì", "là", "và", "nhưng", "vì", "nên", "của", "để", "với", "cho", "rằng", "nếu", "khi", "hoặc", "bởi",
+}  # fmt: skip
+# Short replies that stand on their own: never glued to the line before them.
+_BACKCHANNELS = {
+    Lang.JA: {"うん", "はい", "ええ", "そう", "そうか", "へえ", "ああ", "ほう", "なるほど", "いいえ", "いや"},
+    Lang.ZH: {"嗯", "对", "好", "是", "哦", "啊", "好的", "对啊", "是啊", "不", "没有", "行"},
+    Lang.EN: {"yeah", "yes", "no", "okay", "ok", "uh-huh", "right", "sure", "mm-hmm", "hmm", "nope", "yep"},
+    Lang.VI: {"ừ", "vâng", "dạ", "ờ", "ừm", "được", "ok", "không", "đúng", "rồi"},
+}
+
+
+def is_backchannel(text: str, lang: Lang | None) -> bool:
+    core = re.sub(r"[^\w'-]", "", text.lower())
+    return lang is not None and bool(core) and core in _BACKCHANNELS.get(lang, set())
+
+
+def continuation(text: str, lang: Lang | None) -> int:
+    """How clearly a line stops mid-sentence: 0 not at all, 1 weakly (it only ends with a comma, dash or
+    colon), 2 clearly (an ellipsis, or a word that cannot end a sentence). Many subtitles carry no final
+    punctuation at all, so a missing period alone is NOT a signal (holding those would delay every line)."""
+    t = text.rstrip()
+    if not t or (t.endswith(_SENTENCE_END) and not t.endswith(_ELLIPSIS)):
+        return 0
+    if t.endswith(_ELLIPSIS):
+        return 2
+    if t[-1] in _OPEN_END:
+        return 1
+    if lang in _CJK:
+        return 2 if t.endswith(_JA_HANGING if lang is Lang.JA else _ZH_HANGING) else 0
+    last = re.sub(r"[^\w']", "", t.split()[-1]).lower()
+    hanging = {Lang.EN: _EN_CONNECTORS, Lang.VI: _VI_HANGING}.get(lang, set())  # type: ignore[arg-type]
+    return 2 if last in hanging else 0
 
 
 def needs_continuation(text: str, lang: Lang | None) -> bool:
-    """True when a line clearly stops mid-sentence. Many subtitles carry no final punctuation at
-    all, so a missing period alone is NOT a signal (holding those would delay every line)."""
-    t = text.rstrip()
-    if not t:
-        return False
-    if t.endswith(_ELLIPSIS) or t[-1] in _OPEN_END:
-        return True
-    if lang is Lang.EN:
-        last = re.sub(r"[^\w']", "", t.split()[-1]).lower()
-        return last in _EN_CONNECTORS
-    return False
+    return continuation(text, lang) > 0
 
 
 def _join(a: str, b: str, lang: Lang | None) -> str:
@@ -127,9 +161,14 @@ def _join(a: str, b: str, lang: Lang | None) -> str:
 class SentenceMerger:
     """Holds a fragment that ends mid-sentence until the next one arrives (or max_wait_s passes)."""
 
-    def __init__(self, max_wait_s: float = 1.2, max_parts: int = 3) -> None:
+    def __init__(self, max_wait_s: float = 1.2, max_parts: int = 3, weak_wait_s: float | None = None) -> None:
+        """`weak_wait_s`: shorter wait for a line that only ends with a comma. Recognizers put commas where
+        the speaker paused, also between two people's lines, so for recognized speech only a short pause
+        counts as the same sentence."""
         self.max_wait_s = max_wait_s
+        self.weak_wait_s = max_wait_s if weak_wait_s is None else weak_wait_s
         self.max_parts = max_parts
+        self._wait = max_wait_s
         self._buf: list[Segment] = []
         self._held_at = 0.0
 
@@ -139,19 +178,24 @@ class SentenceMerger:
 
     @property
     def deadline(self) -> float:
-        return self._held_at + self.max_wait_s
+        return self._held_at + self._wait
 
     def push(self, seg: Segment, t: float | None = None, t_end: float | None = None) -> list[Segment]:
         """`t` = when the segment arrived (or started); `t_end` = when it ended, if known. A held
         fragment waits max_wait_s from its end, so gaps between subtitle cues are measured right."""
         t = now() if t is None else t
         out: list[Segment] = []
-        if self._buf and (seg.speaker != self._buf[-1].speaker or t > self.deadline):
+        reply = is_backchannel(seg.text, seg.src_lang)
+        if self._buf and (seg.speaker != self._buf[-1].speaker or t > self.deadline or reply):
             out.append(self._merge())
+        if reply:  # "うん", "No!": someone answering, not the rest of the held sentence
+            return [*out, seg]
         self._buf.append(seg)
         last = self._buf[-1]
-        if needs_continuation(last.text, last.src_lang) and len(self._buf) < self.max_parts:
+        strength = continuation(last.text, last.src_lang)
+        if strength and len(self._buf) < self.max_parts:
             self._held_at = t if t_end is None else t_end
+            self._wait = self.max_wait_s if strength == 2 else self.weak_wait_s
         else:
             out.append(self._merge())
         return out

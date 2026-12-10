@@ -36,7 +36,7 @@ the extras its profile uses.
 
 | Layer | Purpose | Mac M1 | 940MX |
 |---|---|---|---|
-| Sentence merging (`SentenceMerger`) | Sentences split across two subtitle lines (trailing "…", "，", "、", or a conjunction at the end of the line) are joined before translation; waits at most 1.2 s | yes | yes |
+| Sentence merging (`SentenceMerger`) | Lines that stop mid-sentence are joined before translation: an ellipsis, a trailing comma, or a word that cannot end a sentence (English connectors; Japanese て/で, けど, から, たら, のに…; Chinese 因为, 但是, 如果, 把, 就, 的话…; Vietnamese thì, là, nhưng, để, rằng…). Short replies (うん, 嗯, "No!", "Vâng") always stay separate. Waits at most 1.2 s; for recognized speech a line ending only in a comma joins across at most 0.4 s, since recognizers also put commas between two people's lines | yes | yes |
 | Short-term context | Previous lines of the scene and their translations, sent in blocks (grows to a maximum, then trims to a minimum) so the KV cache is reused | 8–16 lines | 6–12 lines |
 | Scene changes | Silence longer than 10 s (or `new_scene()`) clears short-term context and keeps the glossary | yes | yes |
 | Forms of address | Records the Vietnamese pronoun pairs used in the scene (per speaker when recognition provides labels) | yes | not included in the prompt (1.8B) |

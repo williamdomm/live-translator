@@ -123,3 +123,53 @@ async def test_memory_worker_runs_in_background_and_feeds_next_lines():
     assert ctx.glossary == {"Mark": "Mark"}
     assert mem.summaries >= 1 and ctx.summary.endswith("lines so far")
     assert any(c.glossary for c in mt.contexts[2:]) and any(c.summary for c in mt.contexts[3:])
+
+
+def test_hanging_lines_in_every_language():
+    # Japanese: connective endings, with or without punctuation (Whisper often writes none)
+    assert needs_continuation("何があっても", Lang.JA)
+    assert needs_continuation("見つかる前に逃げようとしたけど", Lang.JA)
+    assert needs_continuation("雨が降ったら", Lang.JA)
+    assert not needs_continuation("逃げろ", Lang.JA) and not needs_continuation("行け！", Lang.JA)
+    assert not needs_continuation("知らないから。", Lang.JA)  # punctuation closes it
+    # Chinese: a hanging connector or preposition; sentence-final 的 / 在 are complete
+    assert needs_continuation("如果你今天不走的话我们就", Lang.ZH)  # "...then we"
+    assert needs_continuation("如果你不走的话", Lang.ZH)
+    assert needs_continuation("我本来想告诉你但是", Lang.ZH)
+    assert needs_continuation("他把", Lang.ZH)
+    assert not needs_continuation("我会去的", Lang.ZH) and not needs_continuation("我在", Lang.ZH)
+    # Vietnamese: a hanging connector; "mà" is a sentence-final particle
+    assert needs_continuation("Nếu mày không đi thì", Lang.VI)
+    assert needs_continuation("Tao nói rằng", Lang.VI)
+    assert not needs_continuation("Đi mà!", Lang.VI) and not needs_continuation("Đi mà", Lang.VI)
+    # English: still the connector list
+    assert needs_continuation("I told you to keep it with", Lang.EN)
+    assert not needs_continuation("No!", Lang.EN)
+
+
+def test_a_short_reply_is_never_glued_to_the_line_before_it():
+    m = SentenceMerger(max_wait_s=1.2)
+    assert m.push(seg(0, "雨が降ったら", lang=Lang.JA), 0.0, 0.8) == []  # held, waiting for the rest
+    out = m.push(seg(1, "うん", lang=Lang.JA), 1.0)
+    assert [s.text for s in out] == ["雨が降ったら", "うん"]  # someone answered: both stay separate
+    m.push(seg(2, "I swear that", lang=Lang.EN), 2.0, 2.5)
+    out = m.push(seg(3, "No!", lang=Lang.EN), 2.6)
+    assert [s.text for s in out] == ["I swear that", "No!"]
+    m.push(seg(4, "何があっても", lang=Lang.JA), 4.0, 4.8)
+    out = m.push(seg(5, "私の手を離さないで。", lang=Lang.JA), 5.0)
+    assert [s.text for s in out] == ["何があっても私の手を離さないで。"]  # joined without a space
+
+
+def test_recognized_commas_join_only_across_a_short_pause():
+    from livetrans.adapters.media.subtitles import Cue
+    from livetrans.application.batch.translate import merge_cues
+
+    cues = [
+        Cue(0.0, 0.5, "快跑，"),
+        Cue(0.98, 1.4, "趴下。"),
+        Cue(3.0, 3.6, "静かに、"),
+        Cue(3.9, 4.8, "ドア"),
+    ]
+    assert [c.text for c in merge_cues(cues[:2], Lang.ZH, recognized=True)] == ["快跑，", "趴下。"]
+    assert [c.text for c in merge_cues(cues[2:], Lang.JA, recognized=True)] == ["静かに、ドア"]
+    assert [c.text for c in merge_cues(cues[:2], Lang.ZH)] == ["快跑，趴下。"]  # subtitle files: the old rule

@@ -37,8 +37,12 @@ class BatchTermExtractor(Protocol):
     async def extract_terms_batch(self, lines: Sequence[str], src: Lang, target: Lang) -> dict[str, str]: ...
 
 
-def merge_cues(cues: Sequence[Cue], lang: Lang, max_gap_s: float = 1.2) -> list[Cue]:
-    merger = SentenceMerger(max_wait_s=max_gap_s)
+def merge_cues(
+    cues: Sequence[Cue], lang: Lang, max_gap_s: float = 1.2, *, recognized: bool = False
+) -> list[Cue]:
+    """`recognized`: the cues come from speech recognition, whose commas mark pauses rather than an
+    unfinished sentence; a comma then joins only across a pause of at most 0.4 s."""
+    merger = SentenceMerger(max_wait_s=max_gap_s, weak_wait_s=0.4 if recognized else None)
     out: list[Cue] = []
 
     def emit(segs: list[Segment]) -> None:
