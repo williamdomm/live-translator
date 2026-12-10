@@ -21,6 +21,10 @@ Vietnamese voice-over. Every model runs on your own machine: no cloud services, 
     writes a copy of the video with the new tracks added.
 - **Best available source**: batch mode prefers existing text subtitles (a sidecar `.srt` or an embedded
   track) and falls back to speech recognition only when none exist.
+- **Speech-first recognition with professional timing**: speech is detected before recognition, so short
+  shouts and quiet lines are kept and no text is invented over music. Subtitles follow common streaming
+  rules: they appear with the speech, stay long enough to read, and leave shortly after it ends. See
+  [docs/batch-recognition.md](docs/batch-recognition.md).
 - **Context-aware translation**: lines split across subtitles are merged, the surrounding lines of the scene
   are sent with each request, and names and forms of address stay consistent across the film.
 - **Translation styles**: `natural`, `uncensored` (keeps profanity and emotional intensity) or `clean`
@@ -137,7 +141,9 @@ uv run livetrans batch ~/Movies --to text,speech --target vi --pick --download
 ```
 
 From a source checkout, prefix commands with `uv run`; with the installed app, run the `livetrans` executable
-directly. Run `livetrans <command> --help` for all options. Voice-over is currently available for Vietnamese only;
+directly. Run `livetrans <command> --help` for all options. In batch mode, `--quality best` uses the larger
+translation model on machines whose default is the smaller one. On a 2 GB GPU it runs partly on the CPU and is
+several times slower. Voice-over is currently available for Vietnamese only;
 subtitles are available in all four languages.
 
 ### Batch output
@@ -193,6 +199,7 @@ has not yet been measured on its target hardware; [docs/windows.md](docs/windows
 | [Architecture](docs/architecture.md) | Layers, ports and adapters, context handling, libraries used |
 | [Latency](docs/latency.md) | Measurements and the techniques used to keep latency low |
 | [Memory](docs/memory.md) | Memory measurements and optimizations |
+| [Batch recognition and timing](docs/batch-recognition.md) | How subtitles are timed, with measurements |
 | [Translation styles](docs/style.md) | How styles work, with sample output |
 | [Windows setup](docs/windows.md) | llama.cpp builds, drivers and expected speed on a 940MX |
 | [Building the Windows installer](docs/build-windows.md) | Step-by-step build and verification on Windows |

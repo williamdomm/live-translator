@@ -80,7 +80,7 @@ async def translate_cues(
             try:
                 ctx.add_terms(await extractor.extract_terms_batch(texts[i : i + 40], src, target))
             except Exception:  # glossary is best-effort
-                log.warning("glossary pass failed for lines %d-%d", i, i + 40, exc_info=True)
+                log.info("glossary pass failed for lines %d-%d", i, i + 40, exc_info=True)
 
     result: list[Cue] = []
     cuts = sorted(scene_starts)

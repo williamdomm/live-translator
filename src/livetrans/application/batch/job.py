@@ -14,7 +14,7 @@ from __future__ import annotations
 import contextlib
 import time
 from collections.abc import Callable
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from pathlib import Path
 from typing import Any
 
@@ -28,9 +28,12 @@ from livetrans.adapters.media.subtitles import (
     save_json,
     write_srt,
 )
+from livetrans.application.batch import speeds
 from livetrans.application.batch.discover import sidecar_subtitles
 from livetrans.application.batch.translate import merge_cues, translate_cues
 from livetrans.config.profiles import Profile
+from livetrans.domain.progress import RateMeter, format_duration
+from livetrans.domain.speech_timing import finish_timing
 from livetrans.domain.text import detect_lang
 from livetrans.domain.types import Lang, Style
 from livetrans.errors import MediaError
@@ -38,6 +41,7 @@ from livetrans.i18n import _
 
 Log = Callable[[str], None]
 Step = Callable[[str, int, int], None]  # (stage, done, total) for progress bars; may raise to cancel
+REPORT_EVERY_S = 30.0
 
 
 @dataclass
@@ -115,11 +119,12 @@ def _estimate(plan: Plan, opts: BatchOptions, profile: Profile) -> None:
     if plan.source == "sidecar":
         with contextlib.suppress(MediaError):
             plan.est_lines = len(read_subtitles(Path(str(plan.source_ref))))
-    est = plan.info.duration * profile.est_stt_rtf if plan.source == "audio" else 0.0
+    rate = speeds.load(profile)  # measured on this machine once it has run a film
+    est = plan.info.duration * rate["stt_rtf"] if plan.source == "audio" else 0.0
     if not (plan.existing_target and not opts.force):
-        est += plan.est_lines * profile.est_mt_s_per_line
+        est += plan.est_lines * rate["mt_s_per_line"]
     if "speech" in opts.to:
-        est += plan.est_lines * 2.5 * profile.est_tts_rtf
+        est += plan.est_lines * rate["tts_s_per_line"]
     plan.est_s = est
 
 
@@ -170,10 +175,35 @@ class _Job:
     out: Path
     work: Path
     step: Step | None = None
+    _meters: dict[str, RateMeter] = field(default_factory=dict)
+    _logged: dict[str, float] = field(default_factory=dict)
 
     def _step(self, stage: str, done: int, total: int) -> None:
         if self.step:
             self.step(stage, done, total)
+
+    def _report(self, stage: str, done: float, total: float) -> None:
+        """Progress bar on every unit; a progress line with the time left at most every 30 s."""
+        self._step(stage, round(done), round(total))
+        meter = self._meters.setdefault(stage, RateMeter())
+        meter.update(done)
+        now = time.monotonic()
+        if done < total and now - self._logged.get(stage, -1e9) < REPORT_EVERY_S:
+            return
+        self._logged[stage] = now
+        text = {
+            "speech": _("  recognizing speech: {pct:.0f}%"),
+            "translate": _("  translating: {done:.0f}/{total:.0f} lines"),
+            "voice-over": _("  voice-over: {done:.0f}/{total:.0f} lines"),
+        }[stage].format(pct=100 * done / max(total, 1e-9), done=done, total=total)
+        eta = meter.eta(total - done)
+        if eta is not None and done < total:
+            text += _(" · about {time} left").format(time=format_duration(eta))
+        self.log(text)
+
+    def _units_per_s(self, stage: str) -> float | None:
+        meter = self._meters.get(stage)
+        return meter.rate() if meter else None
 
     @property
     def target(self) -> Lang:
@@ -195,13 +225,31 @@ class _Job:
             self.log(_("  source: reusing {n} existing lines").format(n=len(cues)))
             return cues
         if plan.source == "audio":
+            from livetrans.adapters.vad.silero import SileroVad
+            from livetrans.application.batch.transcribe import transcribe_film
+
             wav = self.work / "audio16k.wav"
             self.log(_("  extracting audio…"))
             media.extract_audio(plan.video, wav)
-            self.log(_("  speech recognition (the slowest step)…"))
-            segs, detected = self.engines.transcriber().transcribe_segments(
-                str(wav), plan.source_lang.value if plan.source_lang else None
+            self.log(_("  recognizing speech…"))
+            started = time.perf_counter()
+
+            def progress(phase: str, done: float, total: float) -> None:
+                if phase == "recognize":
+                    self._report("speech", done, total)
+
+            segs, detected = transcribe_film(
+                str(wav),
+                self.engines.transcriber(),
+                SileroVad(),
+                plan.source_lang.value if plan.source_lang else None,
+                progress,
+                languages={lang.value for lang in Lang},
             )
+            if plan.info.duration:
+                speeds.record(
+                    self.engines.profile, "stt_rtf", (time.perf_counter() - started) / plan.info.duration
+                )
             cues = [Cue(a, b, t) for a, b, t in segs]
             if plan.source_lang is None and detected:
                 plan.source_lang = lang_from_tag(detected)
@@ -234,18 +282,9 @@ class _Job:
                     i=sum(1 for d in done if d.translation) + 1, n=len(merged)
                 )
             )
-        started, first_new = time.perf_counter(), len(done)
 
         def progress(rows: list[Cue]) -> None:
             save_json(rows, tr_json)
-            if (n_new := len(rows) - first_new) > 0:
-                per = (time.perf_counter() - started) / n_new
-                left = (len(merged) - len(rows)) * per
-                self.log(
-                    _("  translated {done}/{n}  (~{per:.1f} s/line, ~{left:.0f} min left)").format(
-                        done=len(rows), n=len(merged), per=per, left=left / 60
-                    )
-                )
 
         cuts: list[float] = []
         if self.opts.scene_detect:
@@ -264,14 +303,26 @@ class _Job:
             done=done,
             on_progress=progress,
             scene_starts=cuts,
-            on_line=lambda done, total: self._step("translate", done, total),
+            on_line=lambda done, total: self._report("translate", done, total),
         )
         save_json(translated, tr_json)
+        if rate := self._units_per_s("translate"):
+            speeds.record(self.engines.profile, "mt_s_per_line", 1 / rate)
         return translated
 
     def subtitles(self, translated: list[Cue]) -> Path:
         srt = self.out / f"{self.plan.video.stem}.{self.target.value}.srt"
-        write_srt(translated, srt, self.target, self.opts.bilingual)
+        cues = translated
+        if self.plan.source == "audio":  # existing subtitle files keep their own (human) timing
+            shown = [
+                (c.start, c.end, (c.translation or c.text) + (f"\n{c.text}" if self.opts.bilingual else ""))
+                for c in translated
+            ]
+            cues = [
+                replace(c, start=a, end=b)
+                for c, (a, b, _) in zip(translated, finish_timing(shown), strict=True)
+            ]
+        write_srt(cues, srt, self.target, self.opts.bilingual)
         self.log(f"  → {srt.name}")
         return srt
 
@@ -291,9 +342,11 @@ class _Job:
             self.plan.info.duration,
             media.time_stretch,
             dub_wav,
-            on_line=lambda i, n: self._step("voice-over", i, n),
+            on_line=lambda i, n: self._report("voice-over", i, n),
         )
         media.mix_voice_over(self.plan.video, dub_wav, voice)
+        if rate := self._units_per_s("voice-over"):
+            speeds.record(self.engines.profile, "tts_s_per_line", 1 / rate)
         self.log(
             _(
                 "  voice-over: {lines} lines, {fast} read faster (up to x{speed:.2f}), "

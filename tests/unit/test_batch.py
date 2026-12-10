@@ -273,17 +273,18 @@ async def test_line_that_copies_an_earlier_translation_is_retried_on_its_own():
 
 
 def test_whisper_segment_filter():
-    from livetrans.adapters.stt.whisper import keep_segment
+    from livetrans.adapters.stt.whisper import keep_detected_speech as keep
 
-    assert keep_segment(0.1, -0.3, 1.5)
-    assert not keep_segment(0.1, -1.4, 1.5)  # low confidence: typical music hallucination
-    assert not keep_segment(0.1, -0.3, 2.9)  # repetitive loop
-    assert not keep_segment(0.8, -0.3, 1.5)
-    assert not keep_segment(0.1, -0.3, 1.5, "Transcribed by ESO. Translated by —")
-    assert not keep_segment(0.1, -0.3, 1.5, " Subtitles by the Amara.org community")
-    assert not keep_segment(0.1, -0.3, 1.5, "Thanks for watching!")
-    assert keep_segment(0.1, -0.3, 1.5, "Thank you.")  # real dialogue
-    assert keep_segment(0.1, -0.3, 1.5, "He translated the letter by hand.")
+    assert keep(0.1, -0.3, 1.5, "We have to go.")
+    assert keep(0.1, -1.4, 1.5, "Run!")  # a short shout often has low confidence: still speech
+    assert keep(0.8, -0.3, 1.5, "No!")  # "not speech" alone is not enough to drop detected speech
+    assert not keep(0.8, -1.4, 1.5, "Hmm")  # both signals agree: not speech
+    assert not keep(0.1, -0.3, 2.9, "go go go go go go go go go go")  # repetitive loop
+    assert not keep(0.1, -0.3, 1.5, "Transcribed by ESO. Translated by —")
+    assert not keep(0.1, -0.3, 1.5, " Subtitles by the Amara.org community")
+    assert not keep(0.1, -0.3, 1.5, "Thanks for watching!")
+    assert keep(0.1, -0.3, 1.5, "Thank you.")  # real dialogue
+    assert keep(0.1, -0.3, 1.5, "He translated the letter by hand.")
 
 
 def test_engines_keep_one_heavy_model_group_in_memory(tmp_path):

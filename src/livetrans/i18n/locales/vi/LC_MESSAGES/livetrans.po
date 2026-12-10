@@ -6,7 +6,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: livetrans 0.1\n"
 "Report-Msgid-Bugs-To: https://github.com/williamdomm/live-translator/issues\n"
-"POT-Creation-Date: 2026-12-09 20:44+0700\n"
+"POT-Creation-Date: 2026-12-10 10:03+0700\n"
 "PO-Revision-Date: 2026-12-09 14:20+0700\n"
 "Last-Translator: livetrans contributors\n"
 "Language: vi\n"
@@ -39,6 +39,13 @@ msgid "  generating the voice-over…"
 msgstr "  tạo giọng thuyết minh…"
 
 #, python-brace-format
+msgid "  recognizing speech: {pct:.0f}%"
+msgstr "  nhận dạng giọng nói: {pct:.0f}%"
+
+msgid "  recognizing speech…"
+msgstr "  nhận dạng giọng nói…"
+
+#, python-brace-format
 msgid "  resuming translation at line {i}/{n}"
 msgstr "  tiếp tục dịch từ câu {i}/{n}"
 
@@ -46,12 +53,9 @@ msgstr "  tiếp tục dịch từ câu {i}/{n}"
 msgid "  source: reusing {n} existing lines"
 msgstr "  nguồn: dùng lại {n} câu đã có"
 
-msgid "  speech recognition (the slowest step)…"
-msgstr "  nhận dạng giọng nói (lâu nhất ở bước này)…"
-
 #, python-brace-format
-msgid "  translated {done}/{n}  (~{per:.1f} s/line, ~{left:.0f} min left)"
-msgstr "  dịch {done}/{n}  (~{per:.1f} s/câu, còn ~{left:.0f} phút)"
+msgid "  translating: {done:.0f}/{total:.0f} lines"
+msgstr "  đang dịch: {done:.0f}/{total:.0f} câu"
 
 #, python-brace-format
 msgid "  using existing {lang} subtitles ({n} lines)"
@@ -59,6 +63,10 @@ msgstr "  dùng phụ đề {lang} có sẵn ({n} câu)"
 
 msgid "  voice-over: reusing the existing one"
 msgstr "  thuyết minh: dùng lại bản đã có"
+
+#, python-brace-format
+msgid "  voice-over: {done:.0f}/{total:.0f} lines"
+msgstr "  thuyết minh: {done:.0f}/{total:.0f} câu"
 
 #, python-brace-format
 msgid ""
@@ -71,6 +79,10 @@ msgstr ""
 #, python-brace-format
 msgid "  {n} lines, source language: {lang}"
 msgstr "  {n} câu, ngôn ngữ nguồn: {lang}"
+
+#, python-brace-format
+msgid " · about {time} left"
+msgstr " · còn khoảng {time}"
 
 msgid "1 · Choose videos"
 msgstr "1 · Chọn video"
@@ -92,8 +104,14 @@ msgstr "Cho phép tải model"
 msgid "App language"
 msgstr "Ngôn ngữ ứng dụng"
 
+msgid "Auto"
+msgstr "Tự chọn"
+
 msgid "Back"
 msgstr "Quay lại"
+
+msgid "Best"
+msgstr "Tốt nhất"
 
 msgid "Bilingual"
 msgstr "Song ngữ"
@@ -112,6 +130,13 @@ msgstr "Xoá danh sách"
 
 msgid "Click a video to add it, or paste a path and press Enter"
 msgstr "Bấm vào video để thêm, hoặc dán đường dẫn rồi Enter"
+
+msgid ""
+"Could not hide the subtitle window from screen capture, so on-screen text recognition may read it (Windows "
+"10 version 2004 or later is needed)"
+msgstr ""
+"Không ẩn được cửa sổ phụ đề khỏi ảnh chụp màn hình nên bước đọc chữ trên màn hình có thể đọc nhầm nó (cần "
+"Windows 10 bản 2004 trở lên)"
 
 msgid "Detect scene cuts"
 msgstr "Dò chuyển cảnh"
@@ -141,6 +166,9 @@ msgstr "Ước tính"
 
 msgid "Family-friendly: tone it down"
 msgstr "Lịch sự: làm nhẹ từ tục"
+
+msgid "Fast"
+msgstr "Nhanh"
 
 msgid "Go to drive or folder…"
 msgstr "Chọn ổ đĩa hoặc thư mục…"
@@ -221,6 +249,9 @@ msgstr "Thoát"
 msgid "Ready"
 msgstr "Sẵn sàng"
 
+msgid "Recognizing speech"
+msgstr "Đang nhận dạng giọng nói"
+
 msgid "Refresh"
 msgstr "Làm mới"
 
@@ -292,6 +323,13 @@ msgstr "Dịch video"
 msgid "Translating"
 msgstr "Đang dịch"
 
+msgid ""
+"Translation quality. Auto: the recommended model for this machine. Fast: Hy-MT3-1.8B. Best: Hy-MT3-7B, "
+"which is much slower on a GPU with 2 GB of memory."
+msgstr ""
+"Chất lượng dịch. Tự chọn: model đề xuất cho máy này. Nhanh: Hy-MT3-1.8B. Tốt nhất: Hy-MT3-7B, chậm hơn "
+"nhiều trên card đồ hoạ 2 GB."
+
 msgid "Uncensored: keep the swearing"
 msgstr "Phóng khoáng: giữ nguyên chửi thề"
 
@@ -356,6 +394,10 @@ msgstr "[yellow]Đã dừng.[/]"
 
 msgid "[yellow]Will stop after the current line — finished work is kept; run again to continue.[/]"
 msgstr "[yellow]Sẽ dừng sau câu đang làm — phần đã xong được giữ lại, chạy lại sẽ làm tiếp.[/]"
+
+#, python-brace-format
+msgid "about {time} left"
+msgstr "còn khoảng {time}"
 
 msgid "audio"
 msgstr "âm thanh"
@@ -457,4 +499,28 @@ msgstr ""
 "\n"
 "Xem, tải model\n"
 "cho máy này"
+
+#~ msgid "  speech recognition (the slowest step)…"
+#~ msgstr "  nhận dạng giọng nói (lâu nhất ở bước này)…"
+
+#~ msgid "  translated {done}/{n}  (~{per:.1f} s/line, ~{left:.0f} min left)"
+#~ msgstr "  dịch {done}/{n}  (~{per:.1f} s/câu, còn ~{left:.0f} phút)"
+
+#~ msgid "Translation: best (slower)"
+#~ msgstr "Dịch: tốt nhất (chậm hơn)"
+
+#~ msgid "Translation: fast"
+#~ msgstr "Dịch: nhanh"
+
+#~ msgid "Translation: recommended"
+#~ msgstr "Dịch: đề xuất cho máy này"
+
+#~ msgid "Quality: auto"
+#~ msgstr "Chất lượng: tự chọn"
+
+#~ msgid "Quality: best"
+#~ msgstr "Chất lượng: tốt nhất"
+
+#~ msgid "Quality: fast"
+#~ msgstr "Chất lượng: nhanh"
 

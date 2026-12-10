@@ -15,7 +15,7 @@ from rich.logging import RichHandler
 from rich.table import Table
 
 from livetrans.config.catalog import CANDIDATES
-from livetrans.config.profiles import PROFILES, get_profile
+from livetrans.config.profiles import PROFILES, Quality, get_profile, with_quality
 from livetrans.config.runtime import self_command
 from livetrans.config.settings import get_settings, save_preferences
 from livetrans.domain.types import Lang, Style
@@ -47,6 +47,32 @@ def _outputs(value: str) -> frozenset[str]:
     return out
 
 
+def _setup_logging(verbose: bool) -> None:
+    """The console shows the app's own progress messages (translated) plus warnings; technical detail from
+    the app and its libraries (server start-up, model loading) goes to a log file, or to the console with
+    --verbose."""
+    from logging.handlers import RotatingFileHandler
+
+    root = logging.getLogger()
+    root.setLevel(logging.DEBUG if verbose else get_settings().log_level)
+    shown = RichHandler(console=console, show_path=False, rich_tracebacks=True)
+    shown.setLevel(logging.DEBUG if verbose else logging.WARNING)
+    root.handlers = [shown]
+    log_dir = get_settings().models_dir.parent / "logs"
+    try:
+        log_dir.mkdir(parents=True, exist_ok=True)
+        to_file = RotatingFileHandler(
+            log_dir / "livetrans.log", maxBytes=5_000_000, backupCount=2, encoding="utf-8"
+        )
+    except OSError:  # read-only or full disk: run without a log file
+        pass
+    else:
+        to_file.setFormatter(logging.Formatter("%(asctime)s %(levelname)s %(name)s: %(message)s"))
+        root.addHandler(to_file)
+    for noisy in ("httpx", "httpcore", "openai", "huggingface_hub"):  # one line per HTTP call otherwise
+        logging.getLogger(noisy).setLevel(logging.WARNING)
+
+
 @app.callback()
 def _setup(
     ctx: typer.Context,
@@ -56,13 +82,7 @@ def _setup(
     for stream in (sys.stdout, sys.stderr):  # Windows consoles default to a legacy code page
         if hasattr(stream, "reconfigure"):
             stream.reconfigure(encoding="utf-8", errors="replace")
-    logging.basicConfig(
-        level="DEBUG" if verbose else get_settings().log_level,
-        format="%(message)s",
-        handlers=[RichHandler(console=console, show_path=False, rich_tracebacks=True)],
-    )
-    for noisy in ("httpx", "httpcore", "openai", "huggingface_hub"):  # one line per HTTP call otherwise
-        logging.getLogger(noisy).setLevel(logging.WARNING)
+    _setup_logging(verbose)
     if ctx.invoked_subcommand is None:
         ui()
 
@@ -146,6 +166,13 @@ def batch(
     dry_run: Annotated[bool, typer.Option(help="Only show the plan and a time estimate.")] = False,
     download: Annotated[bool, typer.Option(help="Allow fetching missing model weights.")] = False,
     style: Annotated[Style | None, typer.Option(help=STYLE_HELP)] = None,
+    quality: Annotated[
+        Quality | None,
+        typer.Option(
+            help="Translation model: fast (Hy-MT3-1.8B) or best (Hy-MT3-7B; on a 2 GB GPU it runs partly on "
+            "the CPU, several times slower). Default: the hardware profile's choice."
+        ),
+    ] = None,
 ) -> None:
     """Translate whole videos: subtitles (.srt) and/or a voice-over track, muxed into .mkv."""
     style = style or get_settings().style
@@ -157,7 +184,7 @@ def batch(
     tgt = Lang(target)
     if "speech" in outputs:
         check_speech_supported(tgt)
-    prof = get_profile(profile)
+    prof = with_quality(get_profile(profile), quality)
     videos = find_videos(inputs, recursive=recursive)
     if not videos:
         raise LivetransError("No video files found.")
@@ -347,6 +374,43 @@ def bench_stt(
     for name in _names(models, "stt"):
         runners.run_stt(name, clips, dest, download, isolate=isolate, device=device, detect=detect)
     console.print(report.write_report(dest).read_text(encoding="utf-8"))
+
+
+@bench_app.command("subs")
+def bench_subs(
+    folder: Annotated[Path, typer.Argument(help="Output of bench/tools/make_action_test.py.")],
+    profile: Annotated[str | None, typer.Option(help="Hardware profile (default by OS).")] = None,
+    download: bool = False,
+) -> None:
+    """Batch speech recognition and subtitle timing against a known script: lines caught (short, quiet,
+    fast), start error, cues lingering after the speech, and cues with no speech under them."""
+    import time
+
+    from livetrans.adapters.stt.factory import load
+    from livetrans.adapters.vad.silero import SileroVad
+    from livetrans.application.batch.transcribe import transcribe_film
+    from livetrans.application.bench.subtitles import score
+    from livetrans.config.catalog import resolve
+    from livetrans.domain.speech_timing import finish_timing
+
+    c = CANDIDATES[get_profile(profile).batch_stt]
+    stt = load(c, resolve(c, download))
+    table = Table(
+        "file", "language", "caught", "short", "quiet", "start error", "lingering", "phantom", "time"
+    )
+    for truth_path in sorted(folder.glob("*.json")):
+        truth = json.loads(truth_path.read_text(encoding="utf-8"))
+        t0 = time.perf_counter()
+        cues, lang = transcribe_film(str(truth_path.with_suffix(".wav")), stt, SileroVad(), None)
+        s = score(finish_timing(cues), truth, lang or "en").summary()
+        kinds = s["by_kind"]
+        table.add_row(
+            truth_path.stem, str(lang), s["caught"], kinds.get("short", "-"), kinds.get("quiet", "-"),
+            f"{s['start_error_median_s']} s", str(s["lingering_cues"]), str(s["phantom_cues"]),
+            f"{time.perf_counter() - t0:.0f} s",
+        )  # fmt: skip
+    console.print(f"{c.name} on {folder}")
+    console.print(table)
 
 
 @bench_app.command("tts")

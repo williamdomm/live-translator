@@ -34,13 +34,19 @@ from textual.widgets import (
 from livetrans.application.batch.discover import VIDEO_EXT, find_videos
 from livetrans.application.batch.engines import Engines
 from livetrans.application.batch.job import BatchOptions, Plan, clashing_names, plan_video, run_video
+from livetrans.config.profiles import Profile, Quality, with_quality
 from livetrans.config.settings import get_settings, save_preferences
+from livetrans.domain.progress import RateMeter, format_duration
 from livetrans.domain.types import Lang, Style
 from livetrans.errors import LivetransError
 from livetrans.i18n import _, ngettext
 from livetrans.tui.labels import LANG_LABELS, style_options
 
-STAGES = {"translate": _("Translating"), "voice-over": _("Making the voice-over")}
+STAGES = {
+    "speech": _("Recognizing speech"),
+    "translate": _("Translating"),
+    "voice-over": _("Making the voice-over"),
+}
 log = logging.getLogger(__name__)
 
 
@@ -95,6 +101,8 @@ class BatchScreen(Screen[None]):
         self._videos: list[Path] = []
         self._current_dir = _start_dir()
         self._cancel = threading.Event()
+        self._stage = ""
+        self._meter = RateMeter()
 
     # ------------------------------------------------------------------ layout
     def compose(self) -> ComposeResult:
@@ -136,6 +144,20 @@ class BatchScreen(Screen[None]):
                     yield Select(
                         style_options(), value=get_settings().style.value, allow_blank=False, id="style"
                     )
+                    yield Select(
+                        [
+                            (_("Auto"), "auto"),
+                            (_("Fast"), Quality.FAST.value),
+                            (_("Best"), Quality.BEST.value),
+                        ],
+                        value="auto",
+                        allow_blank=False,
+                        id="quality",
+                        tooltip=_(
+                            "Translation quality. Auto: the recommended model for this machine. Fast: "
+                            "Hy-MT3-1.8B. Best: Hy-MT3-7B, which is much slower on a GPU with 2 GB of memory."
+                        ),
+                    )
                 with Horizontal(classes="row"):
                     yield Checkbox(_("Subtitles (.srt)"), value=True, id="out-text")
                     yield Checkbox(_("Voice-over"), value=False, id="out-speech")
@@ -160,7 +182,7 @@ class BatchScreen(Screen[None]):
         yield DataTable(id="plans", zebra_stripes=True)
         with Horizontal(id="progress-row"):
             yield Label(_("Ready"), id="stage")
-            yield ProgressBar(id="progress", show_eta=True)
+            yield ProgressBar(id="progress", show_eta=False)  # our own estimate skips model start-up
         yield RichLog(id="log", markup=True, wrap=True)
         yield Footer()
 
@@ -286,6 +308,11 @@ class BatchScreen(Screen[None]):
             force=self.query_one("#force", Checkbox).value,
         )
 
+    def profile(self) -> Profile:
+        """The hardware profile with the chosen translation quality."""
+        value = str(self.query_one("#quality", Select).value)
+        return with_quality(self.app.profile, None if value == "auto" else Quality(value))  # type: ignore[attr-defined]
+
     def selected_videos(self) -> list[Path]:
         chosen = set(self.query_one("#queue", SelectionList).selected)
         return [v for v in self._videos if str(v) in chosen]
@@ -308,11 +335,10 @@ class BatchScreen(Screen[None]):
                 severity="error",
             )
             return
-        self._make_plans(videos, opts, run_after=False)
+        self._make_plans(videos, opts, self.profile(), run_after=False)
 
     @work(thread=True, exclusive=True, group="plan")
-    def _make_plans(self, videos: list[Path], opts: BatchOptions, run_after: bool) -> None:
-        profile = self.app.profile  # type: ignore[attr-defined]
+    def _make_plans(self, videos: list[Path], opts: BatchOptions, profile: Profile, run_after: bool) -> None:
         plans: list[Plan] = []
         for v in videos:
             try:
@@ -329,7 +355,7 @@ class BatchScreen(Screen[None]):
                 )
         self.app.call_from_thread(self._show_plans, plans)
         if run_after and plans:
-            self.app.call_from_thread(self._start_run, plans, opts)
+            self.app.call_from_thread(self._start_run, plans, opts, profile)
 
     def _show_plans(self, plans: list[Plan]) -> None:
         table = self.query_one("#plans", DataTable)
@@ -369,12 +395,12 @@ class BatchScreen(Screen[None]):
                 severity="error",
             )
             return
-        self._make_plans(videos, opts, run_after=True)
+        self._make_plans(videos, opts, self.profile(), run_after=True)
 
-    def _start_run(self, plans: list[Plan], opts: BatchOptions) -> None:
+    def _start_run(self, plans: list[Plan], opts: BatchOptions, profile: Profile) -> None:
         self._cancel.clear()
         self._set_running(True)
-        self._run(plans, opts, self.query_one("#download", Checkbox).value)
+        self._run(plans, opts, profile, self.query_one("#download", Checkbox).value)
 
     @on(Button.Pressed, "#stop")
     def action_stop(self) -> None:
@@ -384,8 +410,7 @@ class BatchScreen(Screen[None]):
         )
 
     @work(thread=True, exclusive=True, group="run")
-    def _run(self, plans: list[Plan], opts: BatchOptions, allow_download: bool) -> None:
-        profile = self.app.profile  # type: ignore[attr-defined]
+    def _run(self, plans: list[Plan], opts: BatchOptions, profile: Profile, allow_download: bool) -> None:
         call = self.app.call_from_thread
 
         def step(stage: str, done: int, total: int) -> None:
@@ -436,7 +461,13 @@ class BatchScreen(Screen[None]):
 
     # ---------------------------------------------------------------- helpers
     def _progress(self, stage: str, done: int, total: int) -> None:
-        self.query_one("#stage", Label).update(f"{STAGES.get(stage, stage)} {done}/{total}")
+        if stage != self._stage:
+            self._stage, self._meter = stage, RateMeter()
+        self._meter.update(done)
+        text = f"{STAGES.get(stage, stage)} {100 * done / max(total, 1):.0f}%"
+        if (eta := self._meter.eta(total - done)) is not None and done < total:
+            text += " · " + _("about {time} left").format(time=format_duration(eta))
+        self.query_one("#stage", Label).update(text)
         self.query_one("#progress", ProgressBar).update(total=total, progress=done)
 
     def _set_running(self, running: bool) -> None:

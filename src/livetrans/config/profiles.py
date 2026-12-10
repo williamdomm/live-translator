@@ -11,6 +11,7 @@ Choices follow published numbers and community reports (Dec 2026), not local run
 from __future__ import annotations
 
 import sys
+from enum import StrEnum
 
 from pydantic import BaseModel, ConfigDict
 
@@ -38,6 +39,7 @@ class Profile(BaseModel):
     kv_cache_type: str | None = None  # e.g. "q8_0": half the KV memory; needs flash attention
     summary_every: int = 0  # lines between scene summaries (0 = off)
     alternatives: dict[str, list[str]] = {}  # benchmarked against
+    gpu_memory_mb: int | None = None  # a model larger than ~3/4 of this is split between GPU and CPU
     # rough speeds for batch time estimates
     est_mt_s_per_line: float = 1.0
     est_stt_rtf: float = 0.2
@@ -80,6 +82,7 @@ PROFILES: dict[str, Profile] = {
         stt="cohere-nano",  # CPU: 0.87 s per line on the M1's CPU; expect ~2x that on a 7th-gen i5
         batch_stt="whisper-turbo-ct2",  # offline: accuracy over speed
         mt="hymt3-1.8b-q4",  # llama-server, full offload to the 940MX; short prompt
+        gpu_memory_mb=2048,  # 7B ("best" quality) then runs partly on the CPU: slow, overnight
         live_partials_s=None,  # STT runs on the CPU here: enable after measuring on the real laptop
         tts={"vi": "vieneu-v3-turbo"},
         tts_precision=None,  # 7th-gen Intel next to a 940MX has no VNNI -> fp32
@@ -91,6 +94,21 @@ PROFILES: dict[str, Profile] = {
         est_tts_rtf=0.5,
     ),
 }
+
+
+class Quality(StrEnum):
+    FAST = "fast"
+    BEST = "best"
+
+
+QUALITY_MT = {Quality.FAST: "hymt3-1.8b-q4", Quality.BEST: "hymt3-7b-q4"}
+
+
+def with_quality(profile: Profile, quality: Quality | None) -> Profile:
+    """The profile with the batch translation model for a quality level (None: the profile's own)."""
+    if quality is None or QUALITY_MT[quality] == profile.mt:
+        return profile
+    return profile.model_copy(update={"mt": QUALITY_MT[quality]})
 
 
 def live_model(profile: Profile) -> str:

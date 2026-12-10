@@ -38,6 +38,8 @@ batch = [
     "pysubs2>=1.9",              # SRT/ASS/VTT read & write
     "charset-normalizer>=3.5",   # subtitle encoding detection
     "soundfile>=0.13",
+    "soxr>=1.0",                 # resampling audio read for speech recognition
+    "pysilero-vad>=3.0",         # finds the speech before recognition (no torch)
 ]
 scenes = ["scenedetect>=0.7", "opencv-python-headless>=4.10"]   # batch: real scene cuts for context resets
 # --- live mode ---

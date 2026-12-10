@@ -140,7 +140,7 @@ class Engines:
 
             c = CANDIDATES[self.profile.batch_stt]
             stt = load(c, resolve(c, self.allow_download))
-            if not hasattr(stt, "transcribe_segments"):
+            if not hasattr(stt, "transcribe_words"):
                 raise UnsupportedError(
                     f"{c.name} cannot produce timestamps; use a Whisper model for batch_stt"
                 )

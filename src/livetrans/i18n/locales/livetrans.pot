@@ -20,6 +20,13 @@ msgid "  generating the voice-over…"
 msgstr ""
 
 #, python-brace-format
+msgid "  recognizing speech: {pct:.0f}%"
+msgstr ""
+
+msgid "  recognizing speech…"
+msgstr ""
+
+#, python-brace-format
 msgid "  resuming translation at line {i}/{n}"
 msgstr ""
 
@@ -27,11 +34,8 @@ msgstr ""
 msgid "  source: reusing {n} existing lines"
 msgstr ""
 
-msgid "  speech recognition (the slowest step)…"
-msgstr ""
-
 #, python-brace-format
-msgid "  translated {done}/{n}  (~{per:.1f} s/line, ~{left:.0f} min left)"
+msgid "  translating: {done:.0f}/{total:.0f} lines"
 msgstr ""
 
 #, python-brace-format
@@ -42,6 +46,10 @@ msgid "  voice-over: reusing the existing one"
 msgstr ""
 
 #, python-brace-format
+msgid "  voice-over: {done:.0f}/{total:.0f} lines"
+msgstr ""
+
+#, python-brace-format
 msgid ""
 "  voice-over: {lines} lines, {fast} read faster (up to x{speed:.2f}), "
 "{over:.1f} s spilling into the next line in total"
@@ -49,6 +57,10 @@ msgstr ""
 
 #, python-brace-format
 msgid "  {n} lines, source language: {lang}"
+msgstr ""
+
+#, python-brace-format
+msgid " · about {time} left"
 msgstr ""
 
 msgid "1 · Choose videos"
@@ -72,7 +84,13 @@ msgstr ""
 msgid "App language"
 msgstr ""
 
+msgid "Auto"
+msgstr ""
+
 msgid "Back"
+msgstr ""
+
+msgid "Best"
 msgstr ""
 
 msgid "Bilingual"
@@ -91,6 +109,11 @@ msgid "Clear list"
 msgstr ""
 
 msgid "Click a video to add it, or paste a path and press Enter"
+msgstr ""
+
+msgid ""
+"Could not hide the subtitle window from screen capture, so on-screen text"
+" recognition may read it (Windows 10 version 2004 or later is needed)"
 msgstr ""
 
 msgid "Detect scene cuts"
@@ -120,6 +143,9 @@ msgid "Estimate"
 msgstr ""
 
 msgid "Family-friendly: tone it down"
+msgstr ""
+
+msgid "Fast"
 msgstr ""
 
 msgid "Go to drive or folder…"
@@ -204,6 +230,9 @@ msgstr ""
 msgid "Ready"
 msgstr ""
 
+msgid "Recognizing speech"
+msgstr ""
+
 msgid "Refresh"
 msgstr ""
 
@@ -277,6 +306,12 @@ msgstr ""
 msgid "Translating"
 msgstr ""
 
+msgid ""
+"Translation quality. Auto: the recommended model for this machine. Fast: "
+"Hy-MT3-1.8B. Best: Hy-MT3-7B, which is much slower on a GPU with 2 GB of "
+"memory."
+msgstr ""
+
 msgid "Uncensored: keep the swearing"
 msgstr ""
 
@@ -342,6 +377,10 @@ msgstr ""
 msgid ""
 "[yellow]Will stop after the current line — finished work is kept; run "
 "again to continue.[/]"
+msgstr ""
+
+#, python-brace-format
+msgid "about {time} left"
 msgstr ""
 
 msgid "audio"

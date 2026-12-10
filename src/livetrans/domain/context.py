@@ -407,7 +407,7 @@ class MemoryWorker:
         try:
             ctx.add_terms(await self.extractor.extract_terms(seg))
         except Exception:  # memory is best-effort; never break translation
-            log.warning("term extraction failed for line %d", seg.id, exc_info=True)
+            log.info("term extraction failed for line %d", seg.id, exc_info=True)
 
     async def _summary(self, ctx: ContextManager) -> None:
         assert self.summarizer is not None

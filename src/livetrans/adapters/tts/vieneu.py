@@ -12,8 +12,10 @@ from livetrans.domain.ports import FloatArray
 
 class VieneuSynth:
     def __init__(self, precision: str | None = None, voice: str | None = None) -> None:
+        import onnxruntime
         from vieneu import Vieneu
 
+        onnxruntime.set_default_logger_severity(3)  # errors only: its warnings are not actionable for users
         # precision="int8" is ~2x faster on CPU but needs VNNI (not on 7th-gen Intel next to a 940MX).
         self.tts: Any = Vieneu(precision=precision) if precision else Vieneu()
         self.voice = voice

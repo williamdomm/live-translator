@@ -1,7 +1,7 @@
 """Whisper speech recognition: mlx-whisper on Apple Silicon, faster-whisper (CTranslate2) elsewhere.
 
-Both implement the three STT ports: a live utterance (array), a whole file with timestamps (batch, read
-in ~10-minute pieces to bound memory: see pieces.py) and a file to plain text (benchmark).
+Both implement the STT ports: a live utterance (array), a chunk of detected speech with word timestamps
+(batch, see application/batch/transcribe.py) and a file to plain text (benchmark).
 """
 
 from __future__ import annotations
@@ -9,8 +9,8 @@ from __future__ import annotations
 import re
 from typing import Any
 
-from livetrans.adapters.stt.pieces import transcribe_in_pieces
-from livetrans.domain.ports import FloatArray, TimedText
+from livetrans.domain.ports import FloatArray
+from livetrans.domain.speech_timing import Word
 
 NO_SPEECH_MAX = 0.6  # drop segments Whisper itself thinks are not speech (music, effects)
 # Whisper's own fallback thresholds: below this average log-probability or above this compression ratio
@@ -28,13 +28,18 @@ _CREDITS = re.compile(
 )
 
 
-def keep_segment(no_speech_prob: float, avg_logprob: float, compression_ratio: float, text: str = "") -> bool:
-    return (
-        no_speech_prob < NO_SPEECH_MAX
-        and avg_logprob > AVG_LOGPROB_MIN
-        and compression_ratio < COMPRESSION_MAX
-        and not _CREDITS.search(text)
-    )
+def keep_detected_speech(
+    no_speech_prob: float, avg_logprob: float, compression_ratio: float, text: str
+) -> bool:
+    """For audio a voice-activity detector already marked as speech. Short shouts ("Run!") often get a low
+    log-probability, so a segment is dropped for silence only when both signals agree, as Whisper itself
+    does; looping text and learned credit lines are always dropped."""
+    silent = no_speech_prob > NO_SPEECH_MAX and avg_logprob < AVG_LOGPROB_MIN
+    return not silent and compression_ratio < COMPRESSION_MAX and not _CREDITS.search(text)
+
+
+# Whisper's Chinese output mixes Simplified and Traditional characters; a Simplified prompt keeps it in one.
+PROMPTS = {"zh": "以下是普通话的句子。"}
 
 
 SAMPLE_RATE = 16_000
@@ -92,27 +97,47 @@ class MlxWhisper:
     def transcribe_file(self, path: str, language: str | None) -> str:
         return str(self._run(path, language).get("text", "")).strip()
 
-    def transcribe_segments(self, path: str, language: str | None) -> tuple[list[TimedText], str | None]:
-        return transcribe_in_pieces(path, self._timed, language)
-
-    def _timed(self, audio: FloatArray, language: str | None) -> tuple[list[TimedText], str | None]:
+    def transcribe_words(
+        self, audio: FloatArray, language: str | None, *, word_level: bool = True
+    ) -> tuple[list[Word], str | None]:
+        """One chunk of detected speech -> timed words (seconds from the chunk start). Without `word_level`
+        each Whisper segment comes back as one 'word' (faster; timing then rests on segment times)."""
         import mlx.core as mx
 
-        r = self._run(audio, language)
-        # MLX keeps freed buffers for reuse; across 10-minute pieces that cache grew by ~0.5 GB per piece
+        r: dict[str, Any] = self._mlx.transcribe(
+            audio,
+            path_or_hf_repo=self.repo,
+            language=language,
+            condition_on_previous_text=False,
+            word_timestamps=word_level,
+            initial_prompt=PROMPTS.get(language or ""),
+            verbose=None,
+        )
         mx.clear_cache()
-        segs = [
-            (float(s["start"]), float(s["end"]), s["text"].strip())
-            for s in r.get("segments", [])
-            if s.get("text", "").strip()
-            and keep_segment(
-                s.get("no_speech_prob", 0),
-                s.get("avg_logprob", 0),
-                s.get("compression_ratio", 1),
-                s["text"],
-            )
-        ]
-        return segs, r.get("language")
+        words: list[Word] = []
+        for seg in r.get("segments", []):
+            meta = (seg.get("no_speech_prob", 0), seg.get("avg_logprob", 0), seg.get("compression_ratio", 1))
+            if not keep_detected_speech(*meta, seg.get("text", "")):
+                continue
+            if word_level:
+                words += [
+                    Word(float(w["start"]), float(w["end"]), str(w["word"])) for w in seg.get("words", [])
+                ]
+            elif seg.get("text", "").strip():
+                words.append(Word(float(seg["start"]), float(seg["end"]), " " + seg["text"].strip()))
+        return words, r.get("language")
+
+    def detect_language(self, audio: FloatArray) -> dict[str, float]:
+        """Language probabilities for up to 30 s of speech (Whisper's own detector, no transcription)."""
+        import importlib
+
+        import mlx.core as mx
+        from mlx_whisper.audio import N_FRAMES, N_SAMPLES, log_mel_spectrogram, pad_or_trim
+
+        model = importlib.import_module("mlx_whisper.transcribe").ModelHolder.get_model(self.repo, mx.float16)
+        mel = log_mel_spectrogram(audio, n_mels=model.dims.n_mels, padding=N_SAMPLES)
+        _, probs = model.detect_language(pad_or_trim(mel, N_FRAMES, axis=-2).astype(mx.float16))
+        return {str(k): float(v) for k, v in dict(probs).items()}
 
 
 class FasterWhisper:
@@ -141,17 +166,28 @@ class FasterWhisper:
         segs, _ = self._segments(path, language, vad=True)
         return " ".join(s.text.strip() for s in segs)
 
-    def transcribe_segments(self, path: str, language: str | None) -> tuple[list[TimedText], str | None]:
-        return transcribe_in_pieces(path, self._timed, language)
-
-    def _timed(self, audio: FloatArray, language: str | None) -> tuple[list[TimedText], str | None]:
-        segs, info = self._segments(audio, language, vad=True)
-        return (
-            [
-                (float(s.start), float(s.end), s.text.strip())
-                for s in segs
-                if s.text.strip()
-                and keep_segment(s.no_speech_prob, s.avg_logprob, s.compression_ratio, s.text)
-            ],
-            info.language,
+    def transcribe_words(
+        self, audio: FloatArray, language: str | None, *, word_level: bool = True
+    ) -> tuple[list[Word], str | None]:
+        """One chunk of detected speech -> timed words (seconds from the chunk start); see MlxWhisper."""
+        segments, info = self.model.transcribe(
+            audio,
+            language=language,
+            vad_filter=False,  # the chunk is already detected speech
+            condition_on_previous_text=False,
+            word_timestamps=word_level,
+            initial_prompt=PROMPTS.get(language or ""),
         )
+        words: list[Word] = []
+        for seg in segments:
+            if not keep_detected_speech(seg.no_speech_prob, seg.avg_logprob, seg.compression_ratio, seg.text):
+                continue
+            if word_level:
+                words += [Word(float(w.start), float(w.end), w.word) for w in seg.words or []]
+            elif seg.text.strip():
+                words.append(Word(float(seg.start), float(seg.end), " " + seg.text.strip()))
+        return words, info.language
+
+    def detect_language(self, audio: FloatArray) -> dict[str, float]:
+        _, _, probs = self.model.detect_language(audio)
+        return {str(k): float(v) for k, v in probs}

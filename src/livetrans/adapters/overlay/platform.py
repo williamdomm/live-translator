@@ -10,6 +10,8 @@ from __future__ import annotations
 import logging
 import sys
 
+from livetrans.i18n import _
+
 log = logging.getLogger(__name__)
 
 WDA_EXCLUDEFROMCAPTURE = 0x11
@@ -24,7 +26,10 @@ def prepare_overlay_window(win_id: int, qt_platform: str) -> None:
 
             if not ctypes.windll.user32.SetWindowDisplayAffinity(win_id, WDA_EXCLUDEFROMCAPTURE):
                 log.warning(
-                    "SetWindowDisplayAffinity failed; OCR may read the overlay (Windows 10 2004+ needed)"
+                    _(
+                        "Could not hide the subtitle window from screen capture, so on-screen text "
+                        "recognition may read it (Windows 10 version 2004 or later is needed)"
+                    )
                 )
         elif sys.platform == "darwin" and qt_platform == "cocoa":
             import AppKit

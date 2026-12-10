@@ -25,6 +25,8 @@ uv run livetrans bench mt hymt3-7b-q4 --no-context      # measure how much conte
 uv run livetrans bench stt whisper-turbo-mlx,cohere-nano
 uv run livetrans bench tts vieneu-v3-turbo --precision int8
 uv run livetrans bench report bench_results/<folder>    # rebuild the report
+uv run python bench/tools/make_action_test.py /tmp/action --louder-db 8   # macOS: synthetic action scenes
+uv run livetrans bench subs /tmp/action                  # batch recognition and subtitle timing on them
 ```
 
 Results are written to `bench_results/<timestamp>-<platform>/`:

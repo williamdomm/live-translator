@@ -13,6 +13,7 @@ import numpy as np
 import numpy.typing as npt
 
 from livetrans.domain.context import ContextPack
+from livetrans.domain.speech_timing import Word
 from livetrans.domain.types import AudioChunk, Lang, Segment
 
 FloatArray = npt.NDArray[np.float32]
@@ -59,10 +60,14 @@ class FileTranscriber(Protocol):
     def transcribe_file(self, path: str, language: str | None) -> str: ...
 
 
-class TimedTranscriber(Protocol):
-    """Batch mode: whole file -> timed segments + detected language code."""
+class WordRecognizer(Protocol):
+    """Batch mode: one chunk of detected speech -> timed words; and the language of a stretch of speech."""
 
-    def transcribe_segments(self, path: str, language: str | None) -> tuple[list[TimedText], str | None]: ...
+    def transcribe_words(
+        self, audio: FloatArray, language: str | None, *, word_level: bool = True
+    ) -> tuple[list[Word], str | None]: ...
+
+    def detect_language(self, audio: FloatArray) -> dict[str, float]: ...
 
 
 class Synthesizer(Protocol):

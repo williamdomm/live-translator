@@ -31,8 +31,10 @@ def translation_server(
     main = CANDIDATES[live_model(profile) if live else profile.mt]
     log_dir.mkdir(parents=True, exist_ok=True)
     draft = _optional(profile.spec_draft_mt, allow_download) if profile.spec_draft_mt != main.name else None
+    too_big = profile.gpu_memory_mb is not None and main.size_mb > 0.75 * profile.gpu_memory_mb
     return LlamaServer(
         resolve(main, allow_download),
+        n_gpu_layers=None if too_big else 99,  # None: llama.cpp puts as many layers on the GPU as fit
         ctx=profile.llm_ctx,
         kv_cache_type=profile.kv_cache_type,
         log_path=log_dir / f"llama-{main.name}.log",

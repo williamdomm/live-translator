@@ -110,7 +110,7 @@ Screen {
 }
 
 #stage {
-    width: 28;
+    width: 48;
 }
 
 #log, #live-log, #models-log {
@@ -179,4 +179,14 @@ Screen {
 #places-row Button {
     width: auto;
     min-width: 8;
+}
+
+/* option pickers stay one line high on narrow terminals: long labels end with an ellipsis */
+.row > Select SelectCurrent {
+    height: 3;
+}
+
+.row > Select SelectCurrent Static#label {
+    text-wrap: nowrap;
+    text-overflow: ellipsis;
 }
