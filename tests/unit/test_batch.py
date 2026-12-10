@@ -1,7 +1,7 @@
 import pytest
 
 from livetrans.adapters.media import ffmpeg as media
-from livetrans.adapters.media.subtitles import Cue, parse_subtitles, read_subtitles, write_srt
+from livetrans.adapters.media.subtitles import Cue, parse_subtitles, read_subtitles, wrap, write_srt
 from livetrans.application.batch.discover import find_videos, parse_selection, sidecar_subtitles
 from livetrans.application.batch.job import BatchOptions, clashing_names, plan_video, run_video
 from livetrans.application.batch.translate import merge_cues, translate_cues
@@ -323,3 +323,13 @@ def test_videos_that_would_share_results_are_found(tmp_path):
     assert clashing_names([a, c]) == []
     assert clashing_names([a, a]) == []  # the same file twice is not a clash
     assert clashing_names([a, b, c]) == ["ep1"]
+
+
+def test_wrap_never_makes_a_third_line():
+    text = "Từ phía bắc tới đây rồi. Đi cầu thang. Tao yểm trợ. Lên đi, lên đi, lên đi!"
+    lines = wrap(text, Lang.VI).split("\n")
+    assert len(lines) == 2
+    assert " ".join(lines) == text
+    assert abs(len(lines[0]) - len(lines[1])) < 12
+    assert wrap("Nằm xuống!", Lang.VI) == "Nằm xuống!"
+    assert wrap("援護する、行け行け行け！", Lang.JA) == "援護する、行け行け行け！"

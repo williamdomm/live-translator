@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 import json
-import textwrap
 from dataclasses import asdict, dataclass
 from pathlib import Path
 
@@ -58,10 +57,14 @@ def read_subtitles(path: Path) -> list[Cue]:
 
 def wrap(text: str, lang: Lang, width: int = 42) -> str:
     """At most two lines for readability; CJK text is not wrapped on spaces."""
+    text = " ".join(text.split())
     if lang in (Lang.JA, Lang.ZH) or len(text) <= width:
         return text
-    lines = textwrap.wrap(text, width=max(width, (len(text) + 1) // 2 + 1))
-    return "\n".join(lines[:2] + ([" ".join(lines[2:])] if len(lines) > 2 else []))
+    spaces = [i for i, ch in enumerate(text) if ch == " "]
+    if not spaces:
+        return text
+    cut = min(spaces, key=lambda i: abs(i - len(text) / 2))
+    return text[:cut] + "\n" + text[cut + 1 :]
 
 
 def write_srt(cues: list[Cue], path: Path, lang: Lang, bilingual: bool = False) -> None:
