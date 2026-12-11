@@ -5,6 +5,7 @@ from __future__ import annotations
 import asyncio
 import json
 import logging
+import os
 import sys
 from pathlib import Path
 from typing import Annotated
@@ -563,6 +564,9 @@ def bench_report(folder: Path) -> None:
 
 
 def main() -> None:
+    for name in ("stdout", "stderr"):  # the windowed Windows build starts without them
+        if getattr(sys, name) is None:
+            setattr(sys, name, Path(os.devnull).open("w", encoding="utf-8"))  # noqa: SIM115 - lives with the app
     try:
         app()
     except LivetransError as exc:

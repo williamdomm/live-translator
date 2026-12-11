@@ -1,155 +1,313 @@
-# Building the Windows installer
+# Windows: set up, check, measure and build
 
-This guide is for building and verifying `livetrans-<version>-windows-x64-setup.exe` on a Windows machine. It
-is written so that a developer, or a coding agent such as Claude Code, can follow it from start to finish.
+This guide takes a Windows machine from a fresh clone to a verified installer
+(`livetrans-<version>-windows-x64-setup.exe`). It is written so that a developer, or a coding agent such as
+Claude Code running on the Windows machine, can follow it from start to finish and report back.
 
-**Goal**: a working installer in `dist/`, verified by the checks in [step 4](#4-verify-the-build) and
-[step 5](#5-verify-the-installed-app), with any fixes to the packaging code committed.
+**Goal of a session**
 
-The macOS build of the same code is already verified (a 677 MB `.dmg`, and a full batch run with the packaged
-app). Expect Windows-specific problems, not general ones.
+1. The test suite passes on Windows.
+2. The desktop app runs from source and looks and behaves right on Windows (checklist in step 5).
+3. A batch run and a live run work on this machine (step 6).
+4. The hardware sizing is measured on this laptop (step 7).
+5. The installer builds, installs, and runs without a console window (steps 8–9).
+6. Fixes are committed, and a report is written (step 10).
+
+Work through the steps in order. When a step fails, fix the cause (see [Troubleshooting](#troubleshooting)),
+note what you changed and why, and continue.
+
+## 0. Context
+
+- **What livetrans is**: a local film translator (Vietnamese, English, Japanese, Chinese). Batch mode turns
+  whole videos into `.srt` subtitles and an optional Vietnamese voice-over; live mode translates whatever is
+  playing. Everything runs on the machine: llama.cpp for translation, Whisper / Qwen3-ASR for speech, VieNeu
+  for the voice. See the [README](../README.md) for the architecture.
+- **Reference Windows machine**: GeForce 940MX with 2 GB of graphics memory, 12 GB RAM, 7th-generation Intel
+  Core i5. Translation runs on the graphics card (Vulkan build of llama.cpp), speech recognition on the
+  processor.
+- **Already verified on macOS** (Apple M1): tests, the desktop app, batch and live runs, the packaged `.dmg`.
+- **New and not yet run on Windows**, so check these with care:
+  - the Qt desktop app (default interface): look, fonts, icons, drag and drop, file dialogs, scaling;
+  - the windowed executable `livetrans-app.exe` (no console) beside the console `livetrans.exe`;
+  - hardware detection (`nvidia-smi`, else `Win32_VideoController`) and the sizing built on it;
+  - translating two scenes at once on the 940MX, and recognition running beside translation;
+  - the app icon in the installer, Start menu, taskbar and window.
+- **Rules for this repository**: English in code, comments, docs and commit messages; no `Co-Authored-By` or
+  other AI attribution lines in commits; never push tags, publish releases or upload installers unless the
+  repository owner asks for that exact action.
 
 ## 1. Prerequisites
 
-| Requirement | How to check / install |
-|---|---|
-| Windows 10 or 11, 64-bit | `winver` |
-| About 15 GB of free disk space | build environment ~4 GB, PyInstaller output ~1.5 GB, cache ~1 GB, models for testing ~4.5 GB |
-| Git | `git --version`, or `winget install Git.Git` |
-| uv | `uv --version`, or `winget install astral-sh.uv` (open a new terminal afterwards) |
-| Inno Setup 6 | `winget install JRSoftware.InnoSetup`; the build looks for `ISCC.exe` on `PATH` or in `C:\Program Files (x86)\Inno Setup 6\` |
-| A GPU driver with Vulkan support (for testing) | the bundled `llama-server` is the Vulkan build; NVIDIA, AMD and Intel drivers include Vulkan |
+| Requirement | Check | Install |
+|---|---|---|
+| Windows 10 or 11, 64-bit | `winver` | — |
+| ~25 GB free disk | `Get-PSDrive C` | build ~6 GB, models ~8 GB, test videos and results |
+| Git | `git --version` | `winget install Git.Git` |
+| uv (installs Python 3.12) | `uv --version` | `winget install astral-sh.uv`, then open a new terminal |
+| Visual C++ runtime 14.40 or newer | `Get-ItemProperty 'HKLM:\SOFTWARE\Microsoft\VisualStudio\14.0\VC\Runtimes\x64' \| Select Version` | `winget install Microsoft.VCRedist.2015+.x64` (or `winget upgrade …`) |
+| GPU driver with Vulkan | `nvidia-smi` lists the card; `vulkaninfo --summary` if installed | NVIDIA / AMD / Intel driver from the vendor |
+| Inno Setup 6 (step 8 only) | `Get-Command ISCC.exe`, or `C:\Program Files (x86)\Inno Setup 6\ISCC.exe` exists | `winget install JRSoftware.InnoSetup` |
 
-Use a short path for the checkout, such as `C:\src\live-translator`. Deep paths can exceed the Windows path
-length limit inside the PyInstaller output.
+Use a short path for the checkout, such as `C:\src\live-translator`: deep paths can exceed the Windows path
+limit inside the PyInstaller output. Use PowerShell (Windows Terminal) for every command below.
+
+Set this once per terminal; Hugging Face's Xet transfer stalls on slow connections:
+
+```powershell
+$env:HF_HUB_DISABLE_XET = "1"
+```
 
 ## 2. Get the code
 
 ```powershell
 git clone https://github.com/williamdomm/live-translator.git C:\src\live-translator
 cd C:\src\live-translator
+git log --oneline -1
 ```
 
-## 3. Build
+If the folder already exists: `git pull --ff-only`.
+
+## 3. Development environment and tests
+
+```powershell
+uv sync --extra batch --extra live --extra live-windows --extra stt-cpu --extra stt-cohere --extra ocr-onnx --extra tts --extra bench
+uv run ruff check src tests packaging
+uv run mypy src
+uv run pytest -q
+```
+
+Expected: ruff and mypy report no issues; pytest passes (113 tests on macOS at the time of writing; a few may
+be skipped on Windows). The desktop app tests run offscreen (`tests/unit/test_gui.py`), so no window opens.
+
+Then check what the app detects on this machine:
+
+```powershell
+uv run livetrans profiles | Select-Object -First 30
+```
+
+The first line should read like `This machine: NVIDIA GeForce 940MX, 12 GB RAM, 2.0 GB graphics memory`. In
+the profile below it, check: `"name": "win-940mx"`, `"mt": "hymt3-1.8b-q4"`, `"mt_slots": 2`,
+`"overlap_stages": true`, `"gpu_memory_mb": 2048`. If the card or its memory is missing, see
+[Troubleshooting](#troubleshooting) (hardware detection).
+
+## 4. Models
+
+The app downloads models only after asking. For this machine it needs about 8 GB:
+
+| Model | Used for | Size |
+|---|---|---|
+| hymt3-1.8b-q4 | translation (graphics card) | 1.4 GB |
+| whisper-turbo-ct2 | speech recognition: Japanese, Vietnamese, language detection (CPU, int8) | 1.6 GB |
+| qwen3-asr-0.6b + qwen3-aligner-0.6b | speech recognition: Chinese, English (CPU) | 1.5 + 1.8 GB |
+| cohere-nano | live speech recognition | 0.9 GB |
+| vieneu-v3-turbo | Vietnamese voice-over | 0.6 GB |
+
+Download them through the app in step 5 (Models page → **Download all**), which also tests that page.
+Alternatively, from the terminal: `uv run livetrans models` lists them, and any batch or live command with
+`--download` fetches what it needs.
+
+## 5. The desktop app from source
+
+```powershell
+uv run livetrans
+```
+
+(`livetrans` without a command opens the desktop app; `livetrans ui` opens the terminal UI.) Go through this
+checklist and note every item that is wrong, with a screenshot when it is visual:
+
+**Window and look**
+
+- [ ] The window opens with the logo (a clay square with a speech bubble) in the title bar and the taskbar.
+- [ ] Sidebar: logo + "livetrans" at the top; four items with line icons; the selected one is a white card
+      with a clay icon; the detected machine at the bottom.
+- [ ] Page titles use a serif font (Georgia or Cambria on Windows); body text is the system font; nothing is
+      cut off or overlapping.
+- [ ] Checkboxes show a box, and a white check on clay when ticked; radio buttons show a ring that fills with
+      clay; drop-downs show a small chevron. (These glyphs are PNG files the app writes to
+      `%TEMP%\livetrans-ui\`.)
+- [ ] Display scaling 100 %, 125 % and 150 % (Settings → System → Display): text and icons stay sharp and
+      nothing overlaps.
+- [ ] Dark mode (Settings → Personalization → Colors → Dark): the app opens dark (warm charcoal, light text).
+      Restart the app after switching.
+
+**Translate videos**
+
+- [ ] Drag a video file from Explorer onto the drop zone: it is listed and, within a few seconds, shows
+      length · source · estimated time.
+- [ ] Drag a folder: every video in it is listed; other files are ignored.
+- [ ] "Add videos…" and "Add a folder…" open the standard Windows dialogs.
+- [ ] Delete (key) removes the selected video; right-click shows the menu; "Clear list" empties the list.
+- [ ] Choosing English as the target disables Voice-over with a tooltip.
+- [ ] "In a folder I choose" → Choose… opens a folder dialog; the choice is remembered after a restart.
+- [ ] Ctrl+1, Ctrl+2, Ctrl+3 and Ctrl+, switch pages.
+
+**Models**
+
+- [ ] The summary shows the detected machine, free disk, and what is still to download.
+- [ ] **Download all** downloads the required models one after another while the app stays usable; each row
+      turns into "✓ On this computer"; the banner above the pages disappears when nothing required is
+      missing.
+
+**Settings**
+
+- [ ] App language → Tiếng Việt rebuilds the window in Vietnamese at once (and back to English).
+- [ ] "This computer" shows the card, the translation model, 2 scenes at once, and "side by side".
+- [ ] "Open models folder" and "Open logs folder" open Explorer.
+
+## 6. Batch and live runs
+
+Prepare two test clips of 3–5 minutes with dialogue: one English or Chinese (Qwen3-ASR path) and one
+Japanese (Whisper path). The bundled ffmpeg can cut them:
+
+```powershell
+$ffmpeg = (uv run python -c "import imageio_ffmpeg as m; print(m.get_ffmpeg_exe())")
+& $ffmpeg -ss 600 -t 240 -i "D:\Films\some film.mkv" -c:v libx264 -preset ultrafast -c:a aac D:\test\en.mp4
+```
+
+**Batch, in the desktop app**: drop both clips on Translate videos and press Start. Check:
+
+- [ ] Each video's row moves Waiting → Recognizing speech · N% → Translating · N% → Done, with its own bar.
+- [ ] The run bar shows "1 of 2 · en.mp4 · N% in total · about … left" and moves smoothly.
+- [ ] "Open results" opens the folder; `en.vi.srt` is there and reads well (two lines at most per subtitle,
+      timing follows the speech).
+- [ ] Details shows the log without errors.
+- [ ] Stop in the middle of the second clip, then Start again: it continues where it stopped.
+
+**Live, in the desktop app**: play a video with sound in a browser, choose "The sound", Start.
+
+- [ ] Subtitles appear over the screen within a few seconds of speech; Stop ends it; no console window
+      appears.
+- [ ] Repeat with Voice-over ticked (Vietnamese): other apps' volume drops while the voice speaks.
+
+## 7. Measure the hardware sizing
+
+The sized profile translates two scenes at once and translates each scene while the rest of the film is
+still being recognized. It has not been measured on a 940MX. Use one film or clip of at least 10 minutes in
+English or Chinese, and close other heavy apps:
+
+```powershell
+uv run livetrans batch D:\test\long.mkv --out D:\test\sized --no-mux --force
+uv run livetrans batch D:\test\long.mkv --out D:\test\preset --no-mux --force --profile win-940mx
+```
+
+The first run uses the sizing (two scenes, stages side by side); the second the base profile as written
+(one scene, one stage at a time). During the first run, keep **Task Manager → Performance** open and note:
+peak memory in use, whether the processor and the GPU are busy at the same time, and whether the machine
+swaps (disk activity on C: with memory near full).
+
+Report both "done in" times. Decide from the numbers:
+
+- sized run faster and memory below ~11 GB → keep it;
+- sized run slower, or memory full → in `fit_to` (`src/livetrans/config/profiles.py`) turn off
+  `overlap_stages` for cards under 4 GB, and/or set `mt_slots` to 1; run the tests; repeat the measurement;
+- also compare `mt_slots` alone: temporarily set `overlap_stages` off and measure again, so the effect of
+  each change is known.
+
+## 8. Build the installer
 
 ```powershell
 uv run --no-project --python 3.12 python packaging/build.py
 ```
 
-The script (see [`packaging/build.py`](../packaging/build.py)):
+The script ([`packaging/build.py`](../packaging/build.py)):
 
-1. downloads the pinned llama.cpp release (`LLAMA_CPP_BUILD`, Vulkan x64 build) and keeps `llama-server.exe`
-   with its DLLs in `build/tools/`;
-2. installs the app with the Windows extras (`batch live live-windows stt-cpu stt-cohere ocr-onnx tts`) into
-   `build/venv/`, separate from any development environment;
-3. freezes it with PyInstaller using [`packaging/livetrans.spec`](../packaging/livetrans.spec) into
-   `build/pyinstaller/livetrans/`;
+1. downloads the pinned llama.cpp release (Vulkan x64) and keeps `llama-server.exe` with its DLLs;
+2. installs the app with the Windows extras into `build\venv\` (separate from the development environment);
+3. freezes it with PyInstaller ([`packaging/livetrans.spec`](../packaging/livetrans.spec)) into
+   `build\pyinstaller\livetrans\`, with two executables: `livetrans-app.exe` (windowed) and `livetrans.exe`
+   (console), both with the app icon (`packaging\windows\livetrans.ico`);
 4. compiles [`packaging/windows/livetrans.iss`](../packaging/windows/livetrans.iss) with Inno Setup into
-   `dist/livetrans-<version>-windows-x64-setup.exe`.
+   `dist\livetrans-<version>-windows-x64-setup.exe`.
 
-The first run takes 15–30 minutes, mostly downloading and installing PyTorch, and running PyInstaller.
+The first run takes 15–30 minutes. Warnings about `torch.utils.tensorboard`, `pycparser.lextab` and
+`scipy.special._cdflib` are expected. If the frozen app cannot import a module, add the package to
+`packages` in `livetrans.spec` and rebuild.
 
-**If PyInstaller fails or the frozen app cannot import a module**, the usual fix is to add the package to
-`packages` in `livetrans.spec` (this runs `collect_all` on it, bundling its data files and native libraries).
-Warnings about `torch.utils.tensorboard`, `pycparser.lextab` and `scipy.special._cdflib` are expected and
-harmless.
-
-## 4. Verify the build
-
-Run the frozen app directly before installing it:
+Then check the frozen build before installing it:
 
 ```powershell
-$app = "build\pyinstaller\livetrans\livetrans.exe"
-& $app --help
-& $app config
-& $app models
-& $app profiles          # must select win-940mx (or the profile set with LIVETRANS_PROFILE)
-& "build\pyinstaller\livetrans\livetrans-app.exe"   # the desktop app opens, with no console window
-& "build\pyinstaller\livetrans\_internal\tools\llama-server.exe" --version
-& "build\pyinstaller\livetrans\_internal\tools\llama-server.exe" --list-devices   # should list the GPU (Vulkan)
+$dir = "build\pyinstaller\livetrans"
+& "$dir\livetrans.exe" --help
+& "$dir\livetrans.exe" profiles | Select-Object -First 1
+& "$dir\_internal\tools\llama-server.exe" --version
+& "$dir\_internal\tools\llama-server.exe" --list-devices       # must list the GPU (Vulkan)
+Get-ChildItem $dir -Recurse -Include *.gguf,*.safetensors       # must print nothing: no weights bundled
+Start-Process "$dir\livetrans-app.exe"                          # the desktop app, with no console window
 ```
 
-Check that no model weights were bundled. This should print nothing:
+## 9. Check the installed app
 
-```powershell
-Get-ChildItem build\pyinstaller\livetrans -Recurse -Include *.gguf,*.safetensors | Select-Object FullName
+1. Run `dist\livetrans-<version>-windows-x64-setup.exe`. It installs per user (no administrator rights).
+   SmartScreen warns because the installer is not code-signed: **More info → Run anyway**.
+   - [ ] The installer window shows the livetrans icon.
+2. Start **livetrans** from the Start menu.
+   - [ ] The desktop app opens with no console window; the Start menu entry, taskbar button and window show
+         the logo.
+   - [ ] Models already downloaded in step 5 show as present (the installed app shares
+         `%LOCALAPPDATA%\livetrans` and the Hugging Face cache).
+3. Translate one clip from the installed app (step 6, batch). Then a short live run.
+   - [ ] Live mode starts no console window (the app runs `livetrans.exe live …` hidden).
+4. Uninstall from **Settings → Apps**.
+   - [ ] The install folder is removed; models and settings stay (by design).
+
+## 10. Report and commit
+
+Write the report as a Markdown message with these sections:
+
+```markdown
+## Windows session report — <date>, commit <hash>
+
+Machine: <CPU>, <RAM>, <GPU and its memory>, Windows <version>, driver <version>
+
+### Tests
+pytest: <passed / failed / skipped>; ruff; mypy
+
+### Desktop app checklist (step 5)
+<every unchecked item, what happened, screenshot names>
+
+### Runs (step 6)
+| Clip | Language | Length | Done in | Notes |
+
+### Sizing measurement (step 7)
+| Run | Done in | Peak memory | CPU and GPU busy together? | Swapping? |
+Decision taken (and code changed, if any)
+
+### Installer (steps 8–9)
+Installer size; size of build\pyinstaller\livetrans; every check result
+
+### Changes made
+<file: what and why>
 ```
 
-Then run the real pipeline with the frozen app. This downloads the Windows models on first use (about
-4.5 GB: Hy-MT3-1.8B, Whisper turbo CT2, VieNeu; Cohere Nano is only needed for live mode):
+Commit fixes following [CONTRIBUTING.md](../CONTRIBUTING.md):
 
-```powershell
-# a 45-second clip with speech; any video with dialogue works
-$ffmpeg = (Get-ChildItem build\pyinstaller\livetrans\_internal\imageio_ffmpeg\binaries\ffmpeg*.exe).FullName
-& $ffmpeg -ss 60 -t 45 -i <some video> -c:v libx264 -preset ultrafast -c:a aac $env:TEMP\clip.mp4
-& $app batch $env:TEMP\clip.mp4 --to text,speech --target vi --download
-```
-
-Expected result: `clip.vi.srt`, `clip.vi.mkv` and a `clip.livetrans\` folder next to the clip, and log lines showing
-`llama-server` started from `_internal\tools\`.
-
-Optionally, test live mode with something playing on the speakers. An overlay window with subtitles should
-appear; stop with Ctrl+C:
-
-```powershell
-& $app live --source audio --to text --target vi --download
-```
-
-## 5. Verify the installed app
-
-1. Run `dist\livetrans-<version>-windows-x64-setup.exe`. It installs per user by default, so no administrator
-   rights are needed. SmartScreen warns because the installer is not code-signed: choose **More info → Run
-   anyway**.
-2. Start **livetrans** from the Start menu. The desktop app opens, without a console window
-   (`livetrans-app.exe`; `livetrans.exe` stays the command-line program).
-3. Open **Models** (`m`): models already downloaded in step 4 show as present. The app shares the model folder
-   (`%LOCALAPPDATA%\livetrans\models` and the Hugging Face cache) with the frozen build.
-4. Open **Batch** (`b`), add the test clip, and run it.
-5. Uninstall from **Settings → Apps** and check that the install folder is removed. Models and settings stay in
-   the user's data folders by design.
-
-## 5a. Measure the hardware sizing on this laptop
-
-The app sizes itself to the machine: on a 940MX with 12 GB RAM it translates two scenes at once and
-translates each scene while the rest of the film is still being recognized (recognition on the processor,
-translation on the graphics card). This has not been measured on a 940MX yet. Use a film or clip of at
-least 10 minutes with dialogue in English or Chinese:
-
-```powershell
-uv run livetrans profiles | Select-Object -First 3      # what was detected, e.g. "NVIDIA GeForce 940MX, 12 GB RAM, 2.0 GB graphics memory"
-uv run livetrans batch D:\clip.mkv --out D:\sized --no-mux                          # sized to the machine
-uv run livetrans batch D:\clip.mkv --out D:\preset --no-mux --profile win-940mx     # base profile: one stage at a time, one scene
-```
-
-Report the "done in" time of both runs, and watch **Task Manager → Performance** during the first one:
-memory in use, and whether the processor and the GPU are both busy. If the first run is slower, or memory
-runs out, report that; the fix is in `fit_to` in `src/livetrans/config/profiles.py`.
-
-## 6. Report and commit
-
-Report:
-
-- the installer size, and the size of `build\pyinstaller\livetrans`;
-- the result of every check in steps 4, 5 and 5a, including the time of every batch run;
-- every change made to make the build work, and why.
-
-Commit fixes to the packaging code (`packaging/`, `src/`, `pyproject.toml`, `uv.lock`) following
-[CONTRIBUTING.md](../CONTRIBUTING.md):
-
-- run `uv run ruff check src tests packaging`, `uv run ruff format src tests packaging`, `uv run mypy` and
-  `uv run pytest` before committing (`uv sync --extra batch --extra bench --extra live --extra ocr-onnx` first);
-- English commit messages, without `Co-Authored-By` trailers;
-- never commit `build/` or `dist/` (both are ignored);
-- push, tag a release, or upload the installer only when the repository owner asks for it.
+- before committing: `uv run ruff check src tests packaging`, `uv run ruff format src tests packaging`,
+  `uv run mypy src`, `uv run pytest -q`;
+- after changing user-visible text, update the translation catalogs (CONTRIBUTING.md, "UI text and
+  translations");
+- English commit messages, without `Co-Authored-By` or other AI attribution lines;
+- never commit `build\` or `dist\` (both ignored);
+- push commits to `main` when the owner asked for it; never tag, publish a release or upload the installer
+  without the owner's explicit request.
 
 ## Troubleshooting
 
-| Symptom | Likely cause and fix |
+| Symptom | Cause and fix |
 |---|---|
-| `ISCC.exe` not found | Install Inno Setup 6, or add its folder to `PATH`. A non-elevated `winget` install puts it in `%LOCALAPPDATA%\Programs\Inno Setup 6\`, which the build also checks |
-| PyInstaller dies with exit code `3221225477`, or `torch` fails with `WinError 126` on `shm.dll` | The Visual C++ runtime is too old for torch and onnxruntime (they need 14.40 or newer): `winget upgrade Microsoft.VCRedist.2015+.x64` |
-| `llama-server.exe` exits immediately or lists no devices | No Vulkan driver: update the GPU driver. To use another llama.cpp build (for example CUDA 12), set `LIVETRANS_LLAMA_SERVER` to its `llama-server.exe` |
-| `ModuleNotFoundError` in the frozen app | Add the package to `packages` in `livetrans.spec` and rebuild |
+| `uv sync` fails building a package | Old Visual C++ runtime (step 1), or an unsupported Python: `uv python list` must show 3.12 |
+| `torch` fails with `WinError 126` on `shm.dll`, or PyInstaller exits with `3221225477` | Visual C++ runtime too old: `winget upgrade Microsoft.VCRedist.2015+.x64` |
+| `livetrans profiles` shows no graphics card or no memory | `nvidia-smi` not found (the NVIDIA driver installs it in `C:\Windows\System32`); otherwise the PowerShell `Win32_VideoController` query is used, which caps memory at 4 GB. Code: `src/livetrans/config/hardware.py` |
+| The app picks the 7B model on the 940MX | Detection reported 6 GB or more of graphics memory: check the first line of `livetrans profiles`; fix detection rather than the profile |
+| `llama-server.exe` exits at once or lists no devices | No Vulkan driver: update the GPU driver. To try a CUDA 12 build instead, set `LIVETRANS_LLAMA_SERVER` to its `llama-server.exe` (CUDA 13 builds do not support Maxwell cards such as the 940MX) |
+| Translation is very slow and the GPU is idle | llama-server fell back to the CPU: read `%LOCALAPPDATA%\livetrans\logs\llama-hymt3-1.8b-q4.log` for the Vulkan device line and the number of offloaded layers |
+| Memory full during a batch run | The sized profile holds recognition and translation together: measure as in step 7 and adjust `fit_to` |
+| Checkboxes, radio buttons or drop-down arrows are invisible | The PNG glyphs could not be written: check `%TEMP%\livetrans-ui\` holds `check-*.png` and `chevron-*.png` |
+| Blurry text or icons at 125 % / 150 % | Report it with a screenshot (Qt high-DPI scaling); do not change Windows compatibility settings |
+| The windowed app closes at once with no message | Run `build\pyinstaller\livetrans\livetrans.exe gui` from a terminal to see the error, and read `%LOCALAPPDATA%\livetrans\logs\livetrans.log` |
+| A console window flashes when live mode starts | The child process must be `livetrans.exe` started with `CREATE_NO_WINDOW` (`config/runtime.py`: `self_command`, `no_window_flags`) |
+| Downloads stall at a few percent | `$env:HF_HUB_DISABLE_XET = "1"` in the terminal before starting the app or the command |
+| `ISCC.exe` not found | Install Inno Setup 6, or add its folder to `PATH`; a per-user install is in `%LOCALAPPDATA%\Programs\Inno Setup 6\`, which the build also checks |
+| `ModuleNotFoundError` in the frozen app | Add the package to `packages` in `livetrans.spec`, rebuild |
 | The antivirus quarantines files in `build\` | Add an exclusion for the checkout folder while building |
-| Garbled characters in the console | The app switches the console to UTF-8 at start; use Windows Terminal if the legacy console still misrenders |
-| A path is too long | Move the checkout to a shorter path, such as `C:\src\live-translator` |
+| A path is too long | Move the checkout to a short path such as `C:\src\live-translator` |
+| Garbled characters in the console | The app switches the console to UTF-8; use Windows Terminal if the legacy console still misrenders |

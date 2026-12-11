@@ -121,7 +121,13 @@ def apply(app: QApplication, *, dark: bool | None = None) -> None:
 
 
 def _icons(t: Tokens) -> dict[str, str]:
-    """Small SVG glyphs the stylesheet points at (check mark, chevron), drawn in this scheme's colours."""
+    """Small glyphs the stylesheet points at (check mark, chevron), drawn in this scheme's colours and saved
+    as PNG (plus @2x for sharp screens): a packaged app may lack Qt's SVG image plugin, but it always has
+    the SVG renderer the app imports."""
+    from PySide6.QtCore import QByteArray, QRectF, Qt
+    from PySide6.QtGui import QImage, QPainter
+    from PySide6.QtSvg import QSvgRenderer
+
     folder = Path(tempfile.gettempdir()) / "livetrans-ui"
     folder.mkdir(exist_ok=True)
     head = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16">'
@@ -132,10 +138,19 @@ def _icons(t: Tokens) -> dict[str, str]:
     }
     paths = {}
     for name, svg in svgs.items():
-        path = folder / f"{name}-{t.muted.lstrip('#')}.svg"
-        if not path.exists():
-            path.write_text(svg, encoding="utf-8")
-        paths[name] = path.as_posix()
+        stem = folder / f"{name}-{t.muted.lstrip('#')}"
+        for suffix, size in (("", 16), ("@2x", 32)):
+            out = Path(f"{stem}{suffix}.png")
+            if out.exists():
+                continue
+            image = QImage(size, size, QImage.Format.Format_ARGB32)
+            image.fill(Qt.GlobalColor.transparent)
+            painter = QPainter(image)
+            painter.setRenderHint(QPainter.RenderHint.Antialiasing)
+            QSvgRenderer(QByteArray(svg.encode())).render(painter, QRectF(0, 0, size, size))
+            painter.end()
+            image.save(str(out))
+        paths[name] = Path(f"{stem}.png").as_posix()
     return paths
 
 
