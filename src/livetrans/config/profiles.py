@@ -142,7 +142,9 @@ def fit_to(profile: Profile, hw: Hardware) -> Profile:
     """The base profile sized to the machine it runs on: the reference machines (M1 16 GB, 940MX 2 GB
     with 12 GB RAM) keep their measured settings; smaller machines step down, larger ones use the larger
     translation model and translate more scenes at once. Unknown values never step up."""
-    ram = hw.ram_gb or 0.0
+    # the system reports a little less than the installed RAM (Windows reserves some for hardware: a
+    # 12 GB 940MX laptop reports 11.9 GB), so compare in whole gigabytes
+    ram = float(round(hw.ram_gb)) if hw.ram_gb else 0.0
     # recognition and translation side by side only when they use different hardware (recognition on the
     # processor, translation on a graphics card): on Apple silicon both use the one GPU, and an M1 took
     # 12 % longer that way (recognition alone ran 2x slower)

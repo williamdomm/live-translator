@@ -13,6 +13,9 @@ def test_reference_machines_keep_their_models():
     mx = fit_to(WIN, Hardware("windows", 12.0, "NVIDIA GeForce 940MX", 2.0))
     assert (mx.mt, mx.gpu_memory_mb, mx.mt_slots, mx.overlap_stages) == ("hymt3-1.8b-q4", 2048, 2, True)
     assert mx.context_lines == WIN.context_lines
+    # Windows reports a little less than the installed 12 GB; the 940MX laptop measured 11.89
+    reported = fit_to(WIN, Hardware("windows", 11.89, "NVIDIA GeForce 940MX", 2.0))
+    assert reported.overlap_stages
 
 
 def test_smaller_machines_step_down_and_larger_ones_step_up():
