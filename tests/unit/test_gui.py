@@ -23,6 +23,7 @@ def window(tmp_path, monkeypatch):
 
     win = gui.MainWindow(PROFILES["mac-m1"])
     yield win
+    win.batch._running = False  # never ask "quit while translating?" at the end of a test
     win.close()
     app.processEvents()
 
@@ -66,7 +67,8 @@ def test_batch_page_lists_dropped_videos_and_plans_them(window, tmp_path, monkey
     assert [r.path.name for r in batch.rows] == ["a.mp4", "b.mkv"]
     assert _wait(lambda: all(r.status != "Checking…" for r in batch.rows))
     assert [r.status for r in batch.rows] == ["Ready", "Cannot read"]
-    assert batch.table.item(0, 2).text() == "audio" and batch.start_btn.isEnabled()
+    cell = batch.table.cellWidget(0, 0)
+    assert "audio" in cell.meta.text() and batch.start_btn.isEnabled()
     assert "rough estimate" in batch.status.text()
 
     batch.add_paths([films / "a.mp4"])  # already listed
@@ -143,3 +145,40 @@ def test_live_page_builds_the_child_command(window, monkeypatch):
     cmd = started["cmd"]
     assert cmd[cmd.index("live") :][:3] == ["live", "--source", "audio"] and "--download" in cmd
     assert _wait(lambda: live.start_btn.text() == "Start")  # the fake process ended at once
+
+
+def test_each_video_shows_its_own_progress_and_the_total_is_weighted(window, tmp_path, monkeypatch):
+    import livetrans.gui.pages.batch as page_mod
+    from livetrans.gui.widgets import ProgressCell
+
+    films = [tmp_path / f"{n}.mkv" for n in ("short", "long")]
+    for f in films:
+        f.write_text("x", encoding="utf-8")
+
+    def fake_plan_all(videos, opts, profile, events):
+        info = type("Info", (), {"duration": 600.0})()
+        return [
+            Plan(v, info, "audio", None, Lang.EN, est_s=100.0 if "short" in v.name else 300.0) for v in videos
+        ]
+
+    monkeypatch.setattr(page_mod, "plan_all", fake_plan_all)
+    batch = window.batch
+    batch.add_paths(films)
+    assert _wait(lambda: all(r.plan for r in batch.rows))
+    batch._run_rows = [0, 1]
+    for r in batch.rows:
+        r.stages = page_mod.stage_shares(r.plan, voice_over=False)
+    batch._set_running(True)
+    batch._started(0)
+    batch._progress(0, "speech", 1, 1)  # recognition finished: 35 % of an audio video
+    batch._progress(0, "translate", 1, 2)  # half the translation: 35 + 32.5 %
+    cell = batch.table.cellWidget(0, 1)
+    assert isinstance(cell, ProgressCell) and not cell.bar.isHidden()
+    assert cell.bar.value() == 675 and "68%" in cell.text.text()
+    batch._finished(0, {"srt": films[0]}, None)
+    assert cell.bar.value() == 1000 and batch.rows[0].kind == "ok"
+    waiting = batch.table.cellWidget(1, 1)
+    assert isinstance(waiting, ProgressCell) and waiting.bar.isHidden()
+    first, second = (r.plan.est_s for r in batch.rows)
+    assert batch.progress.value() == round(1000 * first / (first + second))  # weighted by estimated time
+    assert page_mod.stage_shares(batch.rows[0].plan, voice_over=True)[-1] == ("voice-over", 0.3)

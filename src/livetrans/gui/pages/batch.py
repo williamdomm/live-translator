@@ -50,12 +50,13 @@ from livetrans.config.profiles import Profile, Quality
 from livetrans.config.settings import get_settings
 from livetrans.domain.progress import RateMeter, format_duration
 from livetrans.domain.types import Lang, Style
-from livetrans.gui.theme import status_color
 from livetrans.gui.widgets import (
     Card,
     Collapsible,
     DropZone,
     Page,
+    ProgressCell,
+    VideoCell,
     app_prefs,
     button,
     form_layout,
@@ -73,7 +74,7 @@ from livetrans.presentation.labels import (
     style_options,
 )
 
-COLUMNS = 5  # video, length, from, estimate, status
+COLUMNS = 2  # video (name + details), progress
 
 
 @dataclass
@@ -83,6 +84,25 @@ class Row:
     status: str = ""
     kind: str = "idle"  # idle | running | ok | error | warning
     outputs: dict[str, Path] | None = None
+    fraction: float | None = None  # share of this video done while it runs (None: no bar)
+    stages: tuple[tuple[str, float], ...] = ()  # (stage, share of the video's work), in order
+
+    def advance(self, stage: str, done: int, total: int) -> None:
+        """Turn a stage's progress into the share of the whole video that is done."""
+        before = 0.0
+        for name, share in self.stages:
+            if name == stage:
+                self.fraction = before + share * done / max(total, 1)
+                return
+            before += share
+
+
+def stage_shares(plan: Plan, voice_over: bool) -> tuple[tuple[str, float], ...]:
+    """Rough share of a video's work per stage, so its bar moves evenly from 0 to 100 %."""
+    stages = [("speech", 0.35), ("translate", 0.65)] if plan.source == "audio" else [("translate", 1.0)]
+    if voice_over:
+        stages = [(name, share * 0.7) for name, share in stages] + [("voice-over", 0.3)]
+    return tuple(stages)
 
 
 class _Bridge(QObject):
@@ -136,7 +156,6 @@ class BatchPage(Page):
         self._running = False
         self._run_rows: list[int] = []  # table rows of the plans being run, in order
         self._meter = RateMeter()
-        self._stage = ""
         self._last_out: Path | None = None
 
         self.drop = DropZone(self._choose_files, self._choose_folder)
@@ -162,18 +181,20 @@ class BatchPage(Page):
         self.queue_title = label(_("Videos"), "section")
         head.addWidget(self.queue_title)
         head.addStretch(1)
-        self.clear_btn = button(_("Clear list"), on_click=self.clear)
+        self.clear_btn = button(_("Clear list"), "link", self.clear)
         head.addWidget(self.clear_btn)
         card.layout_.addLayout(head)
         self.table = QTableWidget(0, COLUMNS)
-        self.table.setHorizontalHeaderLabels([_("Video"), _("Length"), _("From"), _("Estimate"), _("Status")])
+        self.table.setHorizontalHeaderLabels([_("Video"), _("Progress")])
         header = self.table.horizontalHeader()
         header.setSectionResizeMode(0, QHeaderView.ResizeMode.Stretch)
-        for col in range(1, COLUMNS):
-            header.setSectionResizeMode(col, QHeaderView.ResizeMode.ResizeToContents)
+        header.setSectionResizeMode(1, QHeaderView.ResizeMode.Fixed)
+        header.setDefaultAlignment(Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter)
+        self.table.setColumnWidth(1, 230)
         self.table.verticalHeader().hide()
+        self.table.verticalHeader().setDefaultSectionSize(62)
         self.table.setShowGrid(False)
-        self.table.setAlternatingRowColors(True)
+        self.table.setWordWrap(False)
         self.table.setSelectionBehavior(QAbstractItemView.SelectionBehavior.SelectRows)
         self.table.setEditTriggers(QAbstractItemView.EditTrigger.NoEditTriggers)
         self.table.setContextMenuPolicy(Qt.ContextMenuPolicy.CustomContextMenu)
@@ -208,6 +229,7 @@ class BatchPage(Page):
         self.out_speech = QCheckBox(_("Voice-over"))
         self.out_text.setChecked(pref_bool(self.prefs, "batch/subtitles", True))
         self.out_speech.setChecked(pref_bool(self.prefs, "batch/voice_over", False))
+        outputs.setSpacing(20)
         for box in (self.out_text, self.out_speech):
             box.toggled.connect(self._options_changed)
             outputs.addWidget(box)
@@ -332,7 +354,9 @@ class BatchPage(Page):
         n = self.table.rowCount()
         self.table.insertRow(n)
         for col in range(COLUMNS):
-            self.table.setItem(n, col, QTableWidgetItem(""))
+            self.table.setItem(n, col, QTableWidgetItem(""))  # selection and the context menu use items
+        self.table.setCellWidget(n, 0, VideoCell(self.rows[n].path.name))
+        self.table.setCellWidget(n, 1, ProgressCell())
         self._draw_row(n)
 
     def remove_selected(self) -> None:
@@ -472,22 +496,21 @@ class BatchPage(Page):
     def _draw_row(self, i: int) -> None:
         row = self.rows[i]
         plan = row.plan
-        cells = [
-            row.path.name,
-            _("{n} min").format(n=round(plan.info.duration / 60)) if plan else "",
-            source_names()[plan.source] if plan else "",
-            rough_duration(plan.est_s) if plan else "",
-            row.status,
-        ]
-        for col, text in enumerate(cells):
-            item = self.table.item(i, col)
-            if item is None:
-                continue
-            item.setText(text)
-            if col == 0:
-                item.setToolTip(str(row.path) + ("\n" + "\n".join(plan.notes) if plan and plan.notes else ""))
-            if col == COLUMNS - 1:
-                item.setForeground(status_color(row.kind))
+        video, progress = self.table.cellWidget(i, 0), self.table.cellWidget(i, 1)
+        if isinstance(video, VideoCell):
+            facts = (
+                [
+                    _("{n} min").format(n=round(plan.info.duration / 60)),
+                    source_names()[plan.source],
+                    _("takes {time}").format(time=rough_duration(plan.est_s)),
+                ]
+                if plan
+                else []
+            )
+            video.meta.setText("  ·  ".join(facts))
+            video.setToolTip(str(row.path) + ("\n" + "\n".join(plan.notes) if plan and plan.notes else ""))
+        if isinstance(progress, ProgressCell):
+            progress.show_state(row.status, row.kind, row.fraction)
 
     def _summary(self) -> None:
         self.drop.set_compact(bool(self.rows))
@@ -529,8 +552,12 @@ class BatchPage(Page):
         remember(opts)
         self._run_rows = [i for i, r in enumerate(self.rows) if r.plan]
         for i in self._run_rows:
-            self.rows[i].status, self.rows[i].kind, self.rows[i].outputs = _("Waiting"), "idle", None
+            row = self.rows[i]
+            assert row.plan is not None
+            row.status, row.kind, row.outputs, row.fraction = _("Waiting"), "idle", None, None
+            row.stages = stage_shares(row.plan, "speech" in opts.to)
             self._draw_row(i)
+        self._meter = RateMeter()
         self._cancel.clear()
         self._set_running(True)
         self._last_out = opts.out_dir
@@ -592,40 +619,54 @@ class BatchPage(Page):
 
     def _started(self, index: int) -> None:
         i = self._run_rows[index]
-        self.rows[i].status, self.rows[i].kind = _("Starting…"), "running"
+        row = self.rows[i]
+        row.status, row.kind, row.fraction = _("Starting…"), "running", 0.0
         self._draw_row(i)
-        self._stage = ""
         if item := self.table.item(i, 0):
             self.table.scrollToItem(item)
+        self._overall(index, row.path.name)
 
     def _progress(self, index: int, stage: str, done: int, total: int) -> None:
         i = self._run_rows[index]
-        if stage != self._stage:
-            self._stage, self._meter = stage, RateMeter()
-        self._meter.update(done)
-        pct = 100 * done / max(total, 1)
+        row = self.rows[i]
+        row.advance(stage, done, total)
         name = stage_names().get(stage, stage)
-        self.rows[i].status = f"{name} {pct:.0f}%"
+        row.status = f"{name} · {100 * (row.fraction or 0):.0f}%"
         self._draw_row(i)
-        text = f"{index + 1}/{len(self._run_rows)} · {self.rows[i].path.name} · {name} {pct:.0f}%"
-        if (eta := self._meter.eta(total - done)) is not None and done < total:
+        self._overall(index, row.path.name)
+
+    def _overall(self, index: int, name: str) -> None:
+        """The run as a whole: videos weighted by their estimated time, one bar and one time left."""
+        rows = [self.rows[i] for i in self._run_rows]
+        weights = [max(r.plan.est_s if r.plan else 1.0, 1.0) for r in rows]
+        done = sum(
+            w * (1.0 if r.kind in ("ok", "error", "warning") else (r.fraction or 0.0))
+            for r, w in zip(rows, weights, strict=True)
+        )
+        share = done / sum(weights)
+        self._meter.update(share * 1000)
+        self.progress.setRange(0, 1000)
+        self.progress.setValue(round(share * 1000))
+        text = _("{i} of {n} · {name} · {pct:.0f}% in total").format(
+            i=index + 1, n=len(rows), name=name, pct=100 * share
+        )
+        if (eta := self._meter.eta(1000 - share * 1000)) is not None and share < 1 and eta >= 5:
             text += " · " + _("about {time} left").format(time=format_duration(eta))
         self.status.setText(text)
-        self.progress.setRange(0, max(total, 1))
-        self.progress.setValue(done)
 
     def _finished(self, index: int, outputs: dict[str, Path] | None, error: str | None) -> None:
         i = self._run_rows[index]
         row = self.rows[i]
         if outputs:
-            row.status, row.kind, row.outputs = _("Done ✓"), "ok", outputs
+            row.status, row.kind, row.outputs, row.fraction = _("Done"), "ok", outputs, 1.0
         elif error == _("Stopped"):
-            row.status, row.kind = _("Stopped"), "warning"
+            row.status, row.kind = _("Stopped · continues next time"), "warning"
         else:
-            row.status, row.kind = _("Failed"), "error"
-            if item := self.table.item(i, COLUMNS - 1):
-                item.setToolTip(error or "")
+            row.status, row.kind, row.fraction = _("Failed — see Details"), "error", None
+            if cell := self.table.cellWidget(i, 1):
+                cell.setToolTip(error or "")
         self._draw_row(i)
+        self._overall(index, row.path.name)
 
     def _done(self, outcome: str) -> None:
         self._set_running(False)

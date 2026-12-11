@@ -23,11 +23,11 @@ from livetrans.config.hardware import detect
 from livetrans.config.profiles import Profile, get_profile
 from livetrans.config.runtime import prepare_ui_process
 from livetrans.config.settings import get_settings
+from livetrans.gui import theme
 from livetrans.gui.pages.batch import BatchPage
 from livetrans.gui.pages.live import LivePage
 from livetrans.gui.pages.models import ModelsPage
 from livetrans.gui.pages.settings import SettingsPage
-from livetrans.gui.theme import stylesheet
 from livetrans.gui.widgets import Banner, app_prefs, label
 from livetrans.i18n import _, set_language
 
@@ -76,10 +76,10 @@ class MainWindow(QMainWindow):
         brand.setObjectName("brand")
         side.addWidget(brand)
         pages = (
-            ("🎬  " + _("Translate videos"), self.batch, "Ctrl+1"),
-            ("🎧  " + _("Live translation"), self.live, "Ctrl+2"),
-            ("🧠  " + _("Models"), self.models, "Ctrl+3"),
-            ("⚙️  " + _("Settings"), self.settings, "Ctrl+,"),
+            (_("Translate videos"), self.batch, "Ctrl+1"),
+            (_("Live translation"), self.live, "Ctrl+2"),
+            (_("Models"), self.models, "Ctrl+3"),
+            (_("Settings"), self.settings, "Ctrl+,"),
         )
         for i, (title, page, keys) in enumerate(pages):
             self.stack.addWidget(page)
@@ -177,7 +177,7 @@ def run(profile: Profile | None = None) -> int:
     QApplication.setOrganizationName("livetrans")
     app = QApplication.instance() or QApplication(sys.argv)
     assert isinstance(app, QApplication)
-    app.setStyleSheet(stylesheet())
+    theme.apply(app)
     set_language(get_settings().ui_language)
     window = MainWindow(profile or get_profile())
     _windows[:] = [window]

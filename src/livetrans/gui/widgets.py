@@ -12,6 +12,7 @@ from PySide6.QtWidgets import (
     QFrame,
     QHBoxLayout,
     QLabel,
+    QProgressBar,
     QPushButton,
     QScrollArea,
     QSizePolicy,
@@ -84,9 +85,10 @@ class Page(QScrollArea):
         self.setWidgetResizable(True)
         self.setFrameShape(QFrame.Shape.NoFrame)
         inner = QWidget()
+        inner.setObjectName("page")
         self.body = QVBoxLayout(inner)
-        self.body.setContentsMargins(28, 24, 28, 24)
-        self.body.setSpacing(14)
+        self.body.setContentsMargins(36, 30, 36, 28)
+        self.body.setSpacing(16)
         self.body.addWidget(label(title, "title"))
         self.body.addWidget(label(subtitle, "subtitle", wrap=True))
         self.setWidget(inner)
@@ -159,12 +161,9 @@ class DropZone(QFrame):
         super().__init__()
         self.setObjectName("dropzone")
         self.setAcceptDrops(True)
-        self.setMinimumHeight(150)
+        self.setMinimumHeight(170)
         layout = QVBoxLayout(self)
         layout.setAlignment(Qt.AlignmentFlag.AlignCenter)
-        icon = QLabel("🎬")
-        icon.setAlignment(Qt.AlignmentFlag.AlignCenter)
-        icon.setStyleSheet("font-size: 34px;")
         title = QLabel(_("Drop videos or folders here"))
         title.setObjectName("dropTitle")
         title.setAlignment(Qt.AlignmentFlag.AlignCenter)
@@ -174,16 +173,18 @@ class DropZone(QFrame):
         buttons.setAlignment(Qt.AlignmentFlag.AlignCenter)
         buttons.addWidget(button(_("Add videos…"), on_click=on_add_files))
         buttons.addWidget(button(_("Add a folder…"), on_click=on_add_folder))
-        for w in (icon, title, hint):
+        layout.setSpacing(8)
+        for w in (title, hint):
             layout.addWidget(w)
+        layout.addSpacing(4)
         layout.addLayout(buttons)
-        self._large = (icon, hint)
+        self._large = (hint,)
 
     def set_compact(self, compact: bool) -> None:
         """A slim bar once videos are listed, so the list gets the room."""
         for w in self._large:
             w.setVisible(not compact)
-        self.setMinimumHeight(80 if compact else 150)
+        self.setMinimumHeight(84 if compact else 170)
 
     def _set_active(self, active: bool) -> None:
         self.setProperty("active", "true" if active else "false")
@@ -203,3 +204,61 @@ class DropZone(QFrame):
         if paths:
             self.dropped.emit(paths)
             event.acceptProposedAction()
+
+
+class VideoCell(QWidget):
+    """A queue row's first column: the file name, and what is known about it below in a quieter tone."""
+
+    def __init__(self, name: str) -> None:
+        super().__init__()
+        layout = QVBoxLayout(self)
+        layout.setContentsMargins(12, 8, 8, 8)
+        layout.setSpacing(2)
+        self.name = label(name, "name")
+        self.meta = label("", "muted")
+        layout.addWidget(self.name)
+        layout.addWidget(self.meta)
+
+
+class ProgressCell(QWidget):
+    """A queue row's progress: a status line and, while it runs or once done, a thin bar."""
+
+    def __init__(self) -> None:
+        super().__init__()
+        layout = QVBoxLayout(self)
+        layout.setContentsMargins(8, 8, 14, 8)
+        layout.setSpacing(5)
+        self.text = label("", "muted")
+        self.bar = QProgressBar()
+        self.bar.setRange(0, 1000)
+        self.bar.setTextVisible(False)
+        self.bar.hide()
+        layout.addWidget(self.text)
+        layout.addWidget(self.bar)
+
+    def show_state(self, text: str, kind: str, fraction: float | None = None) -> None:
+        """`kind`: idle | running | ok | error | warning; `fraction` (0-1) shows the bar."""
+        self.text.setText(text)
+        self.text.setProperty("role", {"idle": "muted"}.get(kind, kind))
+        restyle(self.text)
+        self.bar.setVisible(fraction is not None)
+        if fraction is not None:
+            self.bar.setValue(round(1000 * max(0.0, min(1.0, fraction))))
+            self.bar.setProperty("state", "ok" if kind == "ok" else "")
+            restyle(self.bar)
+
+
+def choice_button(title: str, text: str) -> QPushButton:
+    """A large selectable card: a bold title and a quieter line under it."""
+    card = QPushButton()
+    card.setProperty("role", "choice")
+    card.setCheckable(True)
+    card.setCursor(Qt.CursorShape.PointingHandCursor)
+    card.setMinimumHeight(78)
+    layout = QVBoxLayout(card)
+    layout.setContentsMargins(16, 12, 16, 12)
+    layout.setSpacing(3)
+    for w in (label(title, "name"), label(text, "muted", wrap=True)):
+        w.setAttribute(Qt.WidgetAttribute.WA_TransparentForMouseEvents)
+        layout.addWidget(w)
+    return card

@@ -201,7 +201,8 @@ Open the installed app, or run `uv run livetrans` from a source checkout.
 
 - **Translate videos**: drop films or folders. Each one is checked right away (subtitles or audio, language,
   estimated time), so the list shows what will happen before anything runs. Press **Start**; every video
-  shows its own progress, and **Open results** appears when it is done. Missing models are offered once,
+  has its own progress bar and stage, the run as a whole shows one bar weighted by each video's estimated
+  time, and **Open results** appears when it is done. Missing models are offered once,
   with their size, when you start.
 - **Live translation**: choose the sound or on-screen subtitles, the language and the output, then Start.
 - **Models**: what this computer needs, what is already here, and one button for the rest.

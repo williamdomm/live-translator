@@ -18,7 +18,6 @@ from PySide6.QtWidgets import (
     QComboBox,
     QHBoxLayout,
     QPlainTextEdit,
-    QPushButton,
 )
 
 from livetrans.application.live.launcher import live_command
@@ -31,6 +30,7 @@ from livetrans.gui.widgets import (
     Page,
     app_prefs,
     button,
+    choice_button,
     form_layout,
     label,
     pref_bool,
@@ -77,18 +77,15 @@ class LivePage(Page):
         choices = QHBoxLayout()
         self.sources = QButtonGroup(self)
         for value, title, text in (
-            ("audio", _("🎧  The sound"), _("Recognizes what is said. Works with any video.")),
+            ("audio", _("The sound"), _("Recognizes what is said. Works with any video.")),
             (
                 "screen",
-                _("🔤  On-screen subtitles"),
+                _("On-screen subtitles"),
                 _("Reads subtitles that are already shown (drag a box around them)."),
             ),
         ):
-            choice = QPushButton(f"{title}\n{text}")
-            choice.setProperty("role", "choice")
-            choice.setCheckable(True)
+            choice = choice_button(title, text)
             choice.setProperty("value", value)
-            choice.setMinimumHeight(70)
             self.sources.addButton(choice)
             choices.addWidget(choice)
         saved = str(self.prefs.value("live/source", "audio"))
@@ -112,6 +109,7 @@ class LivePage(Page):
         self.out_speech = QCheckBox(_("Voice-over"))
         self.out_text.setChecked(pref_bool(self.prefs, "live/subtitles", True))
         self.out_speech.setChecked(pref_bool(self.prefs, "live/voice_over", False))
+        outputs.setSpacing(20)
         outputs.addWidget(self.out_text)
         outputs.addWidget(self.out_speech)
         outputs.addStretch(1)

@@ -205,7 +205,7 @@ msgstr ""
 msgid "Detected"
 msgstr ""
 
-msgid "Done ✓"
+msgid "Done"
 msgstr ""
 
 #, python-brace-format
@@ -261,7 +261,7 @@ msgstr ""
 msgid "Everything this computer needs is downloaded."
 msgstr ""
 
-msgid "Failed"
+msgid "Failed — see Details"
 msgstr ""
 
 msgid "Family-friendly: tone it down"
@@ -278,9 +278,6 @@ msgid "Finished with {n} failed — see Details."
 msgstr ""
 
 msgid "Folders"
-msgstr ""
-
-msgid "From"
 msgstr ""
 
 msgid "General"
@@ -300,9 +297,6 @@ msgid "In {folder}"
 msgstr ""
 
 msgid "Language"
-msgstr ""
-
-msgid "Length"
 msgstr ""
 
 msgid "License"
@@ -385,6 +379,9 @@ msgstr ""
 msgid "On this computer"
 msgstr ""
 
+msgid "On-screen subtitles"
+msgstr ""
+
 msgid "On-screen subtitles (OCR)"
 msgstr ""
 
@@ -426,6 +423,9 @@ msgstr ""
 msgid ""
 "Profile: [b]{profile}[/b] · translating with {model} · free disk "
 "{free:.1f} GB"
+msgstr ""
+
+msgid "Progress"
 msgstr ""
 
 msgid "Quality"
@@ -552,6 +552,9 @@ msgstr ""
 msgid "Stopped with an error — see Details."
 msgstr ""
 
+msgid "Stopped · continues next time"
+msgstr ""
+
 msgid "Stopped."
 msgstr ""
 
@@ -592,6 +595,9 @@ msgid "The new language applies after the current run."
 msgstr ""
 
 msgid "The results location is a file, not a folder"
+msgstr ""
+
+msgid "The sound"
 msgstr ""
 
 #, python-brace-format
@@ -786,7 +792,15 @@ msgstr ""
 msgid "subtitles in the video (track #{n})"
 msgstr ""
 
+#, python-brace-format
+msgid "takes {time}"
+msgstr ""
+
 msgid "translate films on this machine"
+msgstr ""
+
+#, python-brace-format, python-format
+msgid "{i} of {n} · {name} · {pct:.0f}% in total"
 msgstr ""
 
 #, python-brace-format
@@ -846,17 +860,11 @@ msgid ""
 "over the video / voice-over"
 msgstr ""
 
-msgid "🎧  The sound"
-msgstr ""
-
 msgid ""
 "🎬  Translate videos\n"
 "\n"
 "Whole film → .srt subtitles,\n"
 "voice-over, .mkv file"
-msgstr ""
-
-msgid "🔤  On-screen subtitles"
 msgstr ""
 
 msgid ""

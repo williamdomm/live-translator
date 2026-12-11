@@ -6,7 +6,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: livetrans 0.1\n"
 "Report-Msgid-Bugs-To: https://github.com/williamdomm/live-translator/issues\n"
-"POT-Creation-Date: 2026-12-11 17:34+0700\n"
+"POT-Creation-Date: 2026-12-11 17:44+0700\n"
 "PO-Revision-Date: 2026-12-09 14:20+0700\n"
 "Last-Translator: livetrans contributors\n"
 "Language: vi\n"
@@ -225,8 +225,8 @@ msgstr "Tự nhận ngôn ngữ nguồn"
 msgid "Detected"
 msgstr "Nhận diện được"
 
-msgid "Done ✓"
-msgstr "Xong ✓"
+msgid "Done"
+msgstr "Xong"
 
 #, python-brace-format
 msgid "Done: {n} video translated."
@@ -280,8 +280,8 @@ msgstr "Mọi thiết lập ở đây được ghi nhớ cho lần sau."
 msgid "Everything this computer needs is downloaded."
 msgstr "Đã tải đủ mọi model máy này cần."
 
-msgid "Failed"
-msgstr "Lỗi"
+msgid "Failed — see Details"
+msgstr "Lỗi — xem Chi tiết"
 
 msgid "Family-friendly: tone it down"
 msgstr "Lịch sự: làm nhẹ từ tục"
@@ -298,9 +298,6 @@ msgstr "Xong, {n} phim bị lỗi — xem Chi tiết."
 
 msgid "Folders"
 msgstr "Thư mục"
-
-msgid "From"
-msgstr "Nguồn"
 
 msgid "General"
 msgstr "Chung"
@@ -320,9 +317,6 @@ msgstr "Trong {folder}"
 
 msgid "Language"
 msgstr "Ngôn ngữ"
-
-msgid "Length"
-msgstr "Độ dài"
 
 msgid "License"
 msgstr "Giấy phép"
@@ -403,6 +397,9 @@ msgstr "Ghi chú"
 msgid "On this computer"
 msgstr "Đã có trên máy"
 
+msgid "On-screen subtitles"
+msgstr "Phụ đề trên màn hình"
+
 msgid "On-screen subtitles (OCR)"
 msgstr "Phụ đề trên màn hình (OCR)"
 
@@ -441,6 +438,9 @@ msgstr "Cấu hình [bold]{profile}[/] · dịch sang {lang} · văn phong {styl
 #, python-brace-format
 msgid "Profile: [b]{profile}[/b] · translating with {model} · free disk {free:.1f} GB"
 msgstr "Cấu hình: [b]{profile}[/b] · dịch bằng {model} · ổ đĩa trống {free:.1f} GB"
+
+msgid "Progress"
+msgstr "Tiến trình"
 
 msgid "Quality"
 msgstr "Chất lượng"
@@ -566,6 +566,9 @@ msgstr "Đã dừng"
 msgid "Stopped with an error — see Details."
 msgstr "Đã dừng do lỗi — xem Chi tiết."
 
+msgid "Stopped · continues next time"
+msgstr "Đã dừng · lần sau làm tiếp"
+
 msgid "Stopped."
 msgstr "Đã dừng."
 
@@ -607,6 +610,9 @@ msgstr "Ngôn ngữ mới được áp dụng sau khi chạy xong."
 
 msgid "The results location is a file, not a folder"
 msgstr "Chỗ lưu kết quả là một file, không phải thư mục"
+
+msgid "The sound"
+msgstr "Âm thanh"
 
 #, python-brace-format
 msgid ""
@@ -798,8 +804,16 @@ msgstr "phụ đề trong video"
 msgid "subtitles in the video (track #{n})"
 msgstr "phụ đề trong video (track #{n})"
 
+#, python-brace-format
+msgid "takes {time}"
+msgstr "mất {time}"
+
 msgid "translate films on this machine"
 msgstr "dịch phim ngay trên máy"
+
+#, python-brace-format, python-format
+msgid "{i} of {n} · {name} · {pct:.0f}% in total"
+msgstr "{i}/{n} · {name} · tổng {pct:.0f}%"
 
 #, python-brace-format
 msgid "{lang} subtitles already exist: reusing them instead of translating (add --force to translate again)"
@@ -858,9 +872,6 @@ msgstr ""
 "Đang xem → phụ đề đè\n"
 "lên video / thuyết minh"
 
-msgid "🎧  The sound"
-msgstr "🎧  Âm thanh"
-
 msgid ""
 "🎬  Translate videos\n"
 "\n"
@@ -871,9 +882,6 @@ msgstr ""
 "\n"
 "Cả phim → phụ đề .srt,\n"
 "thuyết minh, file .mkv"
-
-msgid "🔤  On-screen subtitles"
-msgstr "🔤  Phụ đề trên màn hình"
 
 msgid ""
 "🧠  Models\n"
