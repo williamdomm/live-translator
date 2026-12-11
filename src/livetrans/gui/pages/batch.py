@@ -25,6 +25,7 @@ from PySide6.QtWidgets import (
     QPlainTextEdit,
     QProgressBar,
     QRadioButton,
+    QSizePolicy,
     QTableWidget,
     QTableWidgetItem,
     QVBoxLayout,
@@ -254,6 +255,8 @@ class BatchPage(Page):
         group.addButton(self.next_to)
         group.addButton(self.in_folder)
         folder_row = QHBoxLayout()
+        folder_row.setSpacing(12)  # on Windows the radio's label otherwise runs into the button
+        self.in_folder.setSizePolicy(QSizePolicy.Policy.Minimum, QSizePolicy.Policy.Fixed)
         folder_row.addWidget(self.in_folder)
         folder_row.addWidget(button(_("Choose…"), on_click=self._choose_out_dir, icon_name="folder"))
         folder_row.addStretch(1)
