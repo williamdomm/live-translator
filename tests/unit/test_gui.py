@@ -1,0 +1,145 @@
+"""Desktop app driven offscreen (no display, no models)."""
+
+import os
+
+import pytest
+
+pytest.importorskip("PySide6")
+os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
+
+from PySide6.QtCore import QSettings
+from PySide6.QtWidgets import QApplication
+
+from livetrans.application.batch.job import Plan
+from livetrans.config.profiles import PROFILES
+from livetrans.domain.types import Lang
+
+
+@pytest.fixture
+def window(tmp_path, monkeypatch):
+    QSettings.setPath(QSettings.Format.IniFormat, QSettings.Scope.UserScope, str(tmp_path / "qt"))
+    app = QApplication.instance() or QApplication([])
+    from livetrans.gui import app as gui
+
+    win = gui.MainWindow(PROFILES["mac-m1"])
+    yield win
+    win.close()
+    app.processEvents()
+
+
+def _wait(predicate, seconds=10.0):
+    import time
+
+    end = time.time() + seconds
+    while time.time() < end and not predicate():
+        QApplication.processEvents()
+        time.sleep(0.02)
+    return predicate()
+
+
+def test_window_has_the_four_places_and_shortcut_pages(window):
+    assert window.stack.count() == 4
+    for i in range(4):
+        window.show_page(i)
+        assert window.stack.currentIndex() == i
+        assert window.nav.button(i).isChecked()
+    window.show_page(99)  # an unknown saved page falls back to the first
+    assert window.stack.currentIndex() == 0
+
+
+def test_batch_page_lists_dropped_videos_and_plans_them(window, tmp_path, monkeypatch):
+    import livetrans.gui.pages.batch as page_mod
+
+    films = tmp_path / "films"
+    films.mkdir()
+    for name in ("b.mkv", "a.mp4", "notes.txt"):
+        (films / name).write_text("x", encoding="utf-8")
+
+    def fake_plan_all(videos, opts, profile, events):
+        info = type("Info", (), {"duration": 600.0})()
+        return [Plan(v, info, "audio", None, Lang.EN, est_s=120.0) for v in videos if v.name != "b.mkv"]
+
+    monkeypatch.setattr(page_mod, "plan_all", fake_plan_all)
+    batch = window.batch
+    assert not batch.start_btn.isEnabled()  # nothing to run yet
+    batch.add_paths([films])  # a dropped folder: its videos are added, other files ignored
+    assert [r.path.name for r in batch.rows] == ["a.mp4", "b.mkv"]
+    assert _wait(lambda: all(r.status != "Checking…" for r in batch.rows))
+    assert [r.status for r in batch.rows] == ["Ready", "Cannot read"]
+    assert batch.table.item(0, 2).text() == "audio" and batch.start_btn.isEnabled()
+    assert "rough estimate" in batch.status.text()
+
+    batch.add_paths([films / "a.mp4"])  # already listed
+    assert len(batch.rows) == 2
+    batch.table.selectRow(1)
+    batch.remove_selected()
+    assert [r.path.name for r in batch.rows] == ["a.mp4"]
+    batch.clear()
+    assert not batch.rows and not batch.start_btn.isEnabled()
+
+
+def test_batch_form_follows_the_options(window):
+    batch = window.batch
+    batch.target.setCurrentIndex(batch.target.findData("en"))
+    assert not batch.out_speech.isEnabled()  # voice-over is Vietnamese only
+    batch.target.setCurrentIndex(batch.target.findData("vi"))
+    batch.out_speech.setChecked(True)
+    form = batch.form()
+    assert form.target is Lang.VI and form.outputs == frozenset({"text", "speech"})
+    assert form.out_dir == "" and form.quality is None and form.mux is False
+
+
+def test_models_page_offers_only_missing_required_models(window, monkeypatch):
+    models = window.models
+    needed = {c.name for c in models.needed()}
+    assert PROFILES["mac-m1"].memory_llm not in needed  # optional helper never blocks the start
+    assert window.banner.isVisibleTo(window) == bool(needed)
+
+
+def test_language_change_rebuilds_the_window_in_vietnamese(window, monkeypatch):
+    from livetrans.config.settings import get_settings
+    from livetrans.gui import app as gui
+    from livetrans.i18n import set_language
+
+    monkeypatch.setenv("LIVETRANS_UI_LANGUAGE", "vi")  # tests pin English through this variable
+    get_settings.cache_clear()
+    try:
+        gui.relaunch(window)
+        new = gui._windows[0]
+        assert new is not window and new.stack.currentIndex() == 3  # back on Settings
+        assert new.nav.button(0).text().endswith("Dịch video")
+        new.close()
+    finally:
+        monkeypatch.setenv("LIVETRANS_UI_LANGUAGE", "en")
+        get_settings.cache_clear()
+        set_language("en")
+
+
+def test_live_page_builds_the_child_command(window, monkeypatch):
+    started = {}
+
+    class FakeProc:
+        stdout = iter([b"listening\n"])
+
+        def poll(self):
+            return None
+
+        def wait(self):
+            return 0
+
+        def terminate(self):
+            started["stopped"] = True
+
+    def fake_popen(cmd, **kwargs):
+        started["cmd"] = cmd
+        return FakeProc()
+
+    import livetrans.gui.pages.live as live_mod
+
+    monkeypatch.setattr(live_mod.subprocess, "Popen", fake_popen)
+    live = window.live
+    live.out_speech.setChecked(False)
+    live.start_btn.click()
+    cmd = started["cmd"]
+    assert cmd[cmd.index("live") :][:3] == ["live", "--source", "audio"] and "--download" in cmd
+    assert _wait(lambda: live.start_btn.text() == "Start")  # the fake process ended at once

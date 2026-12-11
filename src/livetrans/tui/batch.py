@@ -2,15 +2,13 @@
 
 from __future__ import annotations
 
-import asyncio
 import logging
-import os
-import sys
 import threading
 from collections.abc import Iterable
 from pathlib import Path
 from typing import ClassVar
 
+from rich.text import Text
 from textual import on, work
 from textual.app import ComposeResult
 from textual.binding import Binding, BindingType
@@ -31,27 +29,34 @@ from textual.widgets import (
     SelectionList,
 )
 
+from livetrans.adapters.platform.places import drives, videos_folder
 from livetrans.application.batch.discover import VIDEO_EXT, find_videos
-from livetrans.application.batch.engines import Engines
-from livetrans.application.batch.job import BatchOptions, Plan, clashing_names, plan_video, run_video
-from livetrans.config.profiles import Profile, Quality, with_quality
-from livetrans.config.settings import get_settings, save_preferences
+from livetrans.application.batch.job import BatchOptions, Plan
+from livetrans.application.batch.runner import (
+    BatchForm,
+    FormError,
+    Level,
+    check,
+    plan_all,
+    profile_for,
+    remember,
+    run_batch,
+)
+from livetrans.config.profiles import Profile, Quality
+from livetrans.config.settings import get_settings
 from livetrans.domain.progress import RateMeter, format_duration
 from livetrans.domain.types import Lang, Style
-from livetrans.errors import LivetransError
 from livetrans.i18n import _, ngettext
-from livetrans.tui.labels import LANG_LABELS, style_options
+from livetrans.presentation.labels import (
+    LANG_LABELS,
+    rough_duration,
+    source_names,
+    stage_names,
+    style_options,
+)
 
-STAGES = {
-    "speech": _("Recognizing speech"),
-    "translate": _("Translating"),
-    "voice-over": _("Making the voice-over"),
-}
 log = logging.getLogger(__name__)
-
-
-class RunCancelledError(Exception):
-    """Raised from the progress hook when the user presses Stop; finished work stays cached."""
+COLORS: dict[Level, str] = {"info": "", "title": "b", "ok": "green", "warning": "yellow", "error": "red"}
 
 
 class VideoTree(DirectoryTree):
@@ -61,31 +66,33 @@ class VideoTree(DirectoryTree):
         ]
 
 
-def _duration(seconds: float) -> str:
-    if seconds < 90:
-        return _("~{n} s").format(n=max(1, round(seconds)))
-    if seconds < 5400:
-        return _("~{n} min").format(n=round(seconds / 60))
-    return _("~{n:.1f} h").format(n=seconds / 3600)
-
-
-def _start_dir() -> Path:
-    movies = Path.home() / "Movies"
-    return movies if movies.is_dir() else Path.home()
-
-
 def _places() -> list[tuple[str, Path]]:
     """Where the folder browser can jump to: home, the videos folder, then every drive or volume."""
     home = Path.home()
     places = [(_("Home folder"), home)]
     places += [(f"{_('Videos')} ({d.name})", d) for d in (home / "Movies", home / "Videos") if d.is_dir()]
-    if sys.platform == "win32":
-        drives = [Path(d) for d in os.listdrives()]  # no disk access, so empty card readers do not stall
-    else:
-        volumes = Path("/Volumes")
-        drives = [Path("/")] + (sorted(volumes.iterdir()) if volumes.is_dir() else [])
-    places += [(_("Drive {name}").format(name=str(d).rstrip("\\/") or "/"), d) for d in drives]
+    places += [(_("Drive {name}").format(name=str(d).rstrip("\\/") or "/"), d) for d in drives()]
     return places
+
+
+class _Events:
+    """Run events from the worker thread, drawn on the UI thread."""
+
+    def __init__(self, screen: BatchScreen) -> None:
+        self.screen = screen
+        self.call = screen.app.call_from_thread
+
+    def message(self, text: str, level: Level = "info") -> None:
+        self.call(self.screen._log, text, level)
+
+    def progress(self, index: int, stage: str, done: int, total: int) -> None:
+        self.call(self.screen._progress, stage, done, total)
+
+    def video_started(self, index: int, plan: Plan) -> None:
+        pass
+
+    def video_finished(self, index: int, outputs: dict[str, Path] | None, error: str | None) -> None:
+        pass
 
 
 class BatchScreen(Screen[None]):
@@ -99,7 +106,7 @@ class BatchScreen(Screen[None]):
     def __init__(self) -> None:
         super().__init__()
         self._videos: list[Path] = []
-        self._current_dir = _start_dir()
+        self._current_dir = videos_folder()
         self._cancel = threading.Event()
         self._stage = ""
         self._meter = RateMeter()
@@ -259,59 +266,43 @@ class BatchScreen(Screen[None]):
         self.query_one("#out-dir", Input).value = str(self._current_dir)
 
     # ---------------------------------------------------------------- options
-    def _out_dir(self) -> Path | None:
-        """The chosen results folder, None for next to each video; ValueError says why it cannot be used."""
-        raw = self.query_one("#out-dir", Input).value.strip().strip("'\"")
-        if not raw:
-            return None
-        path = Path(raw).expanduser()
-        if not path.is_absolute():
-            raise ValueError(_("Enter the full path of the results folder"))
-        if path.exists() and not path.is_dir():
-            raise ValueError(_("The results location is a file, not a folder"))
-        if not path.exists() and not Path(path.anchor).exists():
-            raise ValueError(_("The drive of the results folder is not available"))
-        return path
-
-    def options(self) -> BatchOptions | None:
+    def form(self) -> BatchForm:
         outputs = {
             k
             for k, cid in (("text", "#out-text"), ("speech", "#out-speech"))
             if self.query_one(cid, Checkbox).value
         }
-        target = Lang(str(self.query_one("#target", Select).value))
-        if not outputs:
-            self.notify(_("Choose at least one output: subtitles or voice-over"), severity="error")
-            return None
-        if "speech" in outputs and target is not Lang.VI:
-            self.notify(_("Voice-over is only available in Vietnamese for now"), severity="error")
-            return None
-        try:
-            out_dir = self._out_dir()
-        except ValueError as exc:
-            self.notify(str(exc), severity="error")
-            return None
         source = str(self.query_one("#source", Select).value)
-        style = Style(str(self.query_one("#style", Select).value))
-        if style is not get_settings().style:
-            save_preferences(style=style.value)  # remembered for next time
-        if out_dir != get_settings().batch_out_dir:
-            save_preferences(batch_out_dir=out_dir)
-        return BatchOptions(
-            out_dir=out_dir,
-            style=style,
-            to=frozenset(outputs),
-            target=target,
+        quality = str(self.query_one("#quality", Select).value)
+        return BatchForm(
+            videos=self.selected_videos(),
+            target=Lang(str(self.query_one("#target", Select).value)),
             source=None if source == "auto" else Lang(source),
+            outputs=frozenset(outputs),
+            style=Style(str(self.query_one("#style", Select).value)),
+            quality=None if quality == "auto" else Quality(quality),
+            out_dir=self.query_one("#out-dir", Input).value,
             bilingual=self.query_one("#bilingual", Checkbox).value,
             scene_detect=self.query_one("#scenes", Checkbox).value,
             force=self.query_one("#force", Checkbox).value,
         )
 
+    def options(self, need_videos: bool = False) -> BatchOptions | None:
+        """The checked options (remembered for next time), or None after telling the user what to change."""
+        form = self.form()
+        if not need_videos and not form.videos:
+            form.videos = [Path("any video")]  # the options alone can be checked before videos are added
+        try:
+            opts = check(form)
+        except FormError as exc:
+            self.notify(str(exc), severity="error")
+            return None
+        remember(opts)
+        return opts
+
     def profile(self) -> Profile:
         """The hardware profile with the chosen translation quality."""
-        value = str(self.query_one("#quality", Select).value)
-        return with_quality(self.app.profile, None if value == "auto" else Quality(value))  # type: ignore[attr-defined]
+        return profile_for(self.app.profile, self.form().quality)  # type: ignore[attr-defined]
 
     def selected_videos(self) -> list[Path]:
         chosen = set(self.query_one("#queue", SelectionList).selected)
@@ -320,39 +311,12 @@ class BatchScreen(Screen[None]):
     # ------------------------------------------------------------------- plan
     @on(Button.Pressed, "#plan")
     def action_plan(self) -> None:
-        opts = self.options()
-        videos = self.selected_videos()
-        if opts is None:
-            return
-        if not videos:
-            self.notify(_("No video selected"), severity="warning")
-            return
-        if opts.out_dir and (clashes := clashing_names(videos)):
-            self.notify(
-                _("Videos with the same name cannot share one results folder: {names}").format(
-                    names=", ".join(clashes)
-                ),
-                severity="error",
-            )
-            return
-        self._make_plans(videos, opts, self.profile(), run_after=False)
+        if (opts := self.options(need_videos=True)) is not None:
+            self._make_plans(self.selected_videos(), opts, self.profile(), run_after=False)
 
     @work(thread=True, exclusive=True, group="plan")
     def _make_plans(self, videos: list[Path], opts: BatchOptions, profile: Profile, run_after: bool) -> None:
-        plans: list[Plan] = []
-        for v in videos:
-            try:
-                plans.append(plan_video(v, opts, profile))
-            except LivetransError as exc:
-                self.app.call_from_thread(
-                    self._log, _("[yellow]Skipped[/] {name}: {error}").format(name=v.name, error=exc)
-                )
-            except Exception as exc:  # unreadable file etc.: report it, keep the UI alive
-                log.exception("planning failed for %s", v)
-                self.app.call_from_thread(
-                    self._log,
-                    _("[red]Could not read[/] {name}: {error}").format(name=v.name, error=repr(exc)),
-                )
+        plans = plan_all(videos, opts, profile, _Events(self))
         self.app.call_from_thread(self._show_plans, plans)
         if run_after and plans:
             self.app.call_from_thread(self._start_run, plans, opts, profile)
@@ -360,42 +324,26 @@ class BatchScreen(Screen[None]):
     def _show_plans(self, plans: list[Plan]) -> None:
         table = self.query_one("#plans", DataTable)
         table.clear()
-        names = {
-            "sidecar": _("sidecar subtitles"),
-            "stream": _("subtitles in the video"),
-            "audio": _("audio"),
-        }
+        names = source_names()
         for p in plans:
             table.add_row(
                 p.video.name,
                 names[p.source],
                 p.source_lang.value if p.source_lang else _("detect"),
                 str(p.est_lines),
-                _duration(p.est_s),
+                rough_duration(p.est_s),
                 "; ".join(p.notes),
             )
         total = sum(p.est_s for p in plans)
-        self._log(_("Plan: {n} videos, rough estimate {time}").format(n=len(plans), time=_duration(total)))
+        self._log(
+            _("Plan: {n} videos, rough estimate {time}").format(n=len(plans), time=rough_duration(total))
+        )
 
     # -------------------------------------------------------------------- run
     @on(Button.Pressed, "#run")
     def action_run(self) -> None:
-        opts = self.options()
-        videos = self.selected_videos()
-        if opts is None:
-            return
-        if not videos:
-            self.notify(_("No video selected"), severity="warning")
-            return
-        if opts.out_dir and (clashes := clashing_names(videos)):
-            self.notify(
-                _("Videos with the same name cannot share one results folder: {names}").format(
-                    names=", ".join(clashes)
-                ),
-                severity="error",
-            )
-            return
-        self._make_plans(videos, opts, self.profile(), run_after=True)
+        if (opts := self.options(need_videos=True)) is not None:
+            self._make_plans(self.selected_videos(), opts, self.profile(), run_after=True)
 
     def _start_run(self, plans: list[Plan], opts: BatchOptions, profile: Profile) -> None:
         self._cancel.clear()
@@ -406,65 +354,22 @@ class BatchScreen(Screen[None]):
     def action_stop(self) -> None:
         self._cancel.set()
         self._log(
-            _("[yellow]Will stop after the current line — finished work is kept; run again to continue.[/]")
+            _("Will stop after the current line — finished work is kept; run again to continue."), "warning"
         )
 
     @work(thread=True, exclusive=True, group="run")
     def _run(self, plans: list[Plan], opts: BatchOptions, profile: Profile, allow_download: bool) -> None:
-        call = self.app.call_from_thread
-
-        def step(stage: str, done: int, total: int) -> None:
-            if self._cancel.is_set():
-                raise RunCancelledError
-            call(self._progress, stage, done, total)
-
-        async def run_all() -> None:
-            log_dir = get_settings().models_dir.parent / "logs"
-            with Engines(profile, allow_download, log_dir, style=opts.style) as engines:
-                for n, plan in enumerate(plans, 1):
-                    if self._cancel.is_set():
-                        break
-                    call(self._log, f"[b]── [{n}/{len(plans)}] {plan.video.name}[/b]")
-                    try:
-                        out = await run_video(
-                            plan, opts, engines, log=lambda m: call(self._log, m), step=step
-                        )
-                    except LivetransError as exc:
-                        call(self._log, _("[red]Error:[/] {error}").format(error=exc))
-                        continue
-                    except RunCancelledError:
-                        raise
-                    except Exception as exc:  # a library failure must not take the whole UI down
-                        log.exception("batch run failed for %s", plan.video)
-                        call(
-                            self._log,
-                            _("[red]Unexpected error in {name}:[/] {error}").format(
-                                name=plan.video.name, error=repr(exc)
-                            ),
-                        )
-                        continue
-                    for kind, path in out.items():
-                        call(self._log, f"  [green]✓[/] {kind}: {path}")
-
         try:
-            asyncio.run(run_all())
-            call(self._log, _("[yellow]Stopped.[/]") if self._cancel.is_set() else _("[green]All done.[/]"))
-        except RunCancelledError:
-            call(self._log, _("[yellow]Stopped.[/]"))
-        except LivetransError as exc:
-            call(self._log, _("[red]Error:[/] {error}").format(error=exc))
-        except Exception as exc:  # e.g. a model server that failed to start
-            log.exception("batch run failed")
-            call(self._log, _("[red]Unexpected error:[/] {error}").format(error=repr(exc)))
+            run_batch(plans, opts, profile, _Events(self), self._cancel, allow_download=allow_download)
         finally:
-            call(self._set_running, False)
+            self.app.call_from_thread(self._set_running, False)
 
     # ---------------------------------------------------------------- helpers
     def _progress(self, stage: str, done: int, total: int) -> None:
         if stage != self._stage:
             self._stage, self._meter = stage, RateMeter()
         self._meter.update(done)
-        text = f"{STAGES.get(stage, stage)} {100 * done / max(total, 1):.0f}%"
+        text = f"{stage_names().get(stage, stage)} {100 * done / max(total, 1):.0f}%"
         if (eta := self._meter.eta(total - done)) is not None and done < total:
             text += " · " + _("about {time} left").format(time=format_duration(eta))
         self.query_one("#stage", Label).update(text)
@@ -477,5 +382,6 @@ class BatchScreen(Screen[None]):
         if not running:
             self.query_one("#stage", Label).update(_("Ready"))
 
-    def _log(self, message: str) -> None:
-        self.query_one("#log", RichLog).write(message)
+    def _log(self, message: str, level: Level = "info") -> None:
+        text = Text(message, style=COLORS[level])
+        self.query_one("#log", RichLog).write(text)

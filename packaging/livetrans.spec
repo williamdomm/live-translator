@@ -44,9 +44,23 @@ exe = EXE(
     [],
     exclude_binaries=True,
     name="livetrans",
-    console=True,  # the UI runs in a terminal
+    console=True,  # command line, terminal UI, and the child process of live mode
     icon=None,
     codesign_identity=None,
     entitlements_file=None,
 )
-coll = COLLECT(exe, a.binaries, a.datas, name="livetrans")
+executables = [exe]
+if sys.platform == "win32":
+    # The desktop app without a console window; Start menu and desktop shortcuts point here.
+    executables.append(
+        EXE(
+            pyz,
+            a.scripts,
+            [],
+            exclude_binaries=True,
+            name="livetrans-app",
+            console=False,
+            icon=None,
+        )
+    )
+coll = COLLECT(*executables, a.binaries, a.datas, name="livetrans")

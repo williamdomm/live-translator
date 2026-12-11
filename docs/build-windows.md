@@ -64,6 +64,7 @@ $app = "build\pyinstaller\livetrans\livetrans.exe"
 & $app config
 & $app models
 & $app profiles          # must select win-940mx (or the profile set with LIVETRANS_PROFILE)
+& "build\pyinstaller\livetrans\livetrans-app.exe"   # the desktop app opens, with no console window
 & "build\pyinstaller\livetrans\_internal\tools\llama-server.exe" --version
 & "build\pyinstaller\livetrans\_internal\tools\llama-server.exe" --list-devices   # should list the GPU (Vulkan)
 ```
@@ -99,7 +100,8 @@ appear; stop with Ctrl+C:
 1. Run `dist\livetrans-<version>-windows-x64-setup.exe`. It installs per user by default, so no administrator
    rights are needed. SmartScreen warns because the installer is not code-signed: choose **More info → Run
    anyway**.
-2. Start **livetrans** from the Start menu. A console window opens with the terminal UI.
+2. Start **livetrans** from the Start menu. The desktop app opens, without a console window
+   (`livetrans-app.exe`; `livetrans.exe` stays the command-line program).
 3. Open **Models** (`m`): models already downloaded in step 4 show as present. The app shares the model folder
    (`%LOCALAPPDATA%\livetrans\models` and the Hugging Face cache) with the frozen build.
 4. Open **Batch** (`b`), add the test clip, and run it.

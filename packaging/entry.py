@@ -1,4 +1,4 @@
-"""Entry point of the packaged app (PyInstaller). Without arguments it opens the terminal UI."""
+"""Entry point of the packaged app (PyInstaller). Without arguments it opens the desktop app."""
 
 import multiprocessing
 

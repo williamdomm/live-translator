@@ -30,7 +30,8 @@ Vietnamese voice-over. Every model runs on your own machine: no cloud services, 
 - **Translation styles**: `natural`, `uncensored` (keeps profanity and emotional intensity) or `clean`
   (family-friendly). See [docs/style.md](docs/style.md).
 - **Resumable**: every step is cached, so an interrupted run continues where it stopped.
-- **Terminal UI and CLI**: an interactive Textual interface (English or Vietnamese) for everyday use, and a
+- **Desktop app, terminal UI and CLI**: a desktop app (English or Vietnamese) with drag and drop for
+  everyday use, a Textual terminal interface, and a
   scriptable command line with the same capabilities.
 - **Sized to the machine**: the app reads the machine's memory and graphics memory and picks the models and
   how much work runs at once, from a Windows laptop with a 2 GB GeForce 940MX up to large Apple silicon or
@@ -98,6 +99,10 @@ spoken and is replaced by the final one.
 
 - **Ports and adapters.** Pure domain logic (context, timing, progress) sits behind typed ports; every
   library and OS API lives in an adapter, imported lazily, so each machine installs only what it uses.
+- **Layers.** `domain` (pure logic) ← `application` (use cases: batch runner, live session, models) ←
+  `adapters` (models, media, OS) and `config` (profiles, hardware, settings). The interfaces — `gui` (Qt),
+  `tui` (Textual) and `cli` (Typer) — only collect choices and draw events; shared wording lives in
+  `presentation`.
 - **Hardware profiles.** A base profile per platform, tuned on a reference machine, is sized to the machine
   it runs on (memory, graphics memory); speeds measured on each machine refine later time estimates. One
   codebase serves both platforms: platform differences live in adapters and packaging, not in forks.
@@ -147,14 +152,13 @@ Download the installer for your platform from the
 | Windows | `livetrans-<version>-windows-x64-setup.exe` | Windows 10/11, 64-bit; a GPU with Vulkan support is recommended |
 
 The installers include everything the app needs, including llama.cpp and ffmpeg. Model weights are not
-included: open the app, go to **Models** (`m`), and download the models for your machine. The app checks free
-disk space first.
+included: on first launch the app shows how much it needs and downloads the models for your machine with
+one click (**Download all**). It checks free disk space first.
 
 The installers are not yet code-signed, so the operating system asks for confirmation on first launch:
 
 - **macOS**: drag livetrans to Applications, then right-click it and choose **Open**. Live mode also needs the
-  Screen Recording permission for Terminal (System Settings → Privacy & Security), because the app runs in a
-  Terminal window.
+  Screen & System Audio Recording permission (System Settings → Privacy & Security); the app links there.
 - **Windows**: if SmartScreen appears, choose **More info → Run anyway**.
 
 ### From source
@@ -191,13 +195,25 @@ Recording permission for the terminal application.
 
 ## Usage
 
-### Terminal UI
+### Desktop app
 
 Open the installed app, or run `uv run livetrans` from a source checkout.
 
-The UI covers the common workflows: browse and queue videos, preview the plan and time estimate, run with
-progress and stop at any time, start and stop live translation, and download models after a disk-space check.
-It supports both mouse and keyboard.
+- **Translate videos**: drop films or folders. Each one is checked right away (subtitles or audio, language,
+  estimated time), so the list shows what will happen before anything runs. Press **Start**; every video
+  shows its own progress, and **Open results** appears when it is done. Missing models are offered once,
+  with their size, when you start.
+- **Live translation**: choose the sound or on-screen subtitles, the language and the output, then Start.
+- **Models**: what this computer needs, what is already here, and one button for the rest.
+- **Settings**: app language, where results go, and what was chosen for this computer.
+
+Choices are remembered between sessions. `Ctrl+1`–`Ctrl+3` (`⌘` on macOS) switch pages.
+
+![Translate videos](docs/images/app-batch.png)
+
+### Terminal UI
+
+`livetrans ui` opens the same features in the terminal, for keyboard use or a remote machine.
 
 ![Batch screen](docs/images/tui-batch.svg)
 

@@ -3,13 +3,13 @@
 from __future__ import annotations
 
 import logging
-import os
 from typing import ClassVar
 
 from textual.app import App
 from textual.notifications import SeverityLevel
 
 from livetrans.config.profiles import Profile, get_profile
+from livetrans.config.runtime import prepare_ui_process
 from livetrans.config.settings import get_settings
 from livetrans.i18n import _, set_language
 from livetrans.tui.batch import BatchScreen
@@ -56,19 +56,8 @@ class LivetransApp(App[None]):
 
 
 def prepare_process() -> None:
-    """Things that must happen before Textual takes over stdout/stderr.
-
-    Libraries used during a run (tqdm via mlx-whisper / huggingface_hub) create multiprocessing locks,
-    which start Python's resource-tracker helper process and hand it stderr's file descriptor. Inside
-    the UI stderr is captured and has no descriptor, so that start fails ("bad value(s) in fds_to_keep").
-    Start the tracker now, and turn library progress bars off: the UI draws its own.
-    """
-    os.environ.setdefault("TQDM_DISABLE", "1")
-    os.environ.setdefault("HF_HUB_DISABLE_PROGRESS_BARS", "1")
-    if os.name == "posix":  # Windows has no resource tracker (semaphores are kernel objects there)
-        from multiprocessing import resource_tracker
-
-        resource_tracker.ensure_running()
+    """Kept for callers of the terminal UI; see config.runtime.prepare_ui_process."""
+    prepare_ui_process()
 
 
 RELAUNCH = "relaunch"
@@ -84,6 +73,6 @@ def run(profile: Profile | None = None) -> None:
     app: LivetransApp = LivetransApp(profile)
     while app.run() == RELAUNCH:
         set_language(get_settings().ui_language)
-        for name in ("tui.labels", "tui.home", "tui.batch", "tui.live", "tui.models", "tui.app"):
+        for name in ("presentation.labels", "tui.home", "tui.batch", "tui.live", "tui.models", "tui.app"):
             importlib.reload(sys.modules[f"livetrans.{name}"])
         app = sys.modules["livetrans.tui.app"].LivetransApp(app.profile)

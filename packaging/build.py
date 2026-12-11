@@ -108,7 +108,7 @@ def freeze(tools: Path) -> Path:
 
 
 def macos_app(frozen: Path) -> Path:
-    """A .app whose launcher opens the terminal UI in Terminal (the app is a terminal program).
+    """A .app whose launcher opens the desktop app (the same executable also serves the command line).
 
     It is built inside the disk-image staging folder, and the frozen app is moved, not copied: the bundle
     is over a gigabyte, and every copy needs that much free disk space.

@@ -1,4 +1,4 @@
 #!/bin/sh
-# livetrans is a terminal application: open it in a new Terminal window.
+# Open the desktop app (the same executable also serves the command line from a terminal).
 HERE="$(cd "$(dirname "$0")" && pwd)"
-exec open -a Terminal "$HERE/../Resources/livetrans/livetrans"
+exec "$HERE/../Resources/livetrans/livetrans" gui

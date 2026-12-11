@@ -155,12 +155,9 @@ def _voice_over(opts: LiveOptions, profile: Profile, gate: EchoGate) -> Any:
     from livetrans.application.live.speech import VoiceOverSink
 
     resolve(CANDIDATES[profile.tts["vi"]], opts.allow_download)
-    ducker = None
-    if sys.platform == "win32":
-        from livetrans.adapters.ducking.windows import PycawDucker
+    from livetrans.adapters.ducking import system_ducker
 
-        ducker = PycawDucker
-    return VoiceOverSink(VieneuSynth(profile.tts_precision), play_blocking, gate=gate, ducker=ducker)
+    return VoiceOverSink(VieneuSynth(profile.tts_precision), play_blocking, gate=gate, ducker=system_ducker())
 
 
 async def _build(opts: LiveOptions, profile: Profile, stack: ExitStack) -> None:

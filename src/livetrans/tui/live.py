@@ -18,44 +18,17 @@ from textual.containers import Horizontal, Vertical
 from textual.screen import Screen
 from textual.widgets import Button, Checkbox, Footer, Header, Label, RichLog, Select
 
-from livetrans.config.runtime import self_command
+from livetrans.application.live.launcher import live_command
 from livetrans.config.settings import get_settings, save_preferences
 from livetrans.domain.types import Lang
 from livetrans.i18n import _
-from livetrans.tui.labels import LANG_LABELS, style_options
+from livetrans.presentation.labels import LANG_LABELS, style_options
 
 HELP = _(
     "Needs [b]Screen Recording[/b] permission for this terminal (macOS: System Settings → Privacy & "
     "Security). The 'on-screen subtitles' source asks you to drag a box around the subtitles. "
     "DRM-protected films usually capture as a black screen."
 )
-
-
-def live_command(
-    source: str,
-    target: str,
-    outputs: list[str],
-    show_source: bool,
-    download: bool,
-    style: str = "natural",
-) -> list[str]:
-    cmd = [
-        *self_command(),
-        "live",
-        "--source",
-        source,
-        "--to",
-        ",".join(outputs),
-        "--target",
-        target,
-        "--style",
-        style,
-    ]
-    if show_source:
-        cmd.append("--show-source")
-    if download:
-        cmd.append("--download")
-    return cmd
 
 
 class LiveScreen(Screen[None]):

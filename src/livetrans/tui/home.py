@@ -11,9 +11,9 @@ from textual.containers import Horizontal, Vertical
 from textual.screen import Screen
 from textual.widgets import Button, Footer, Header, Label, Select, Static
 
+from livetrans.application.models import free_gb
 from livetrans.config.settings import get_settings, save_preferences
 from livetrans.i18n import LANGUAGES, _
-from livetrans.tui.status import free_gb
 
 TITLE = r"""
  _ _           _

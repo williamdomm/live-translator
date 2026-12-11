@@ -78,13 +78,28 @@ def _setup(
     ctx: typer.Context,
     verbose: Annotated[bool, typer.Option("--verbose", "-v", help="Debug logging.")] = False,
 ) -> None:
-    """Without a command, opens the interactive terminal UI."""
+    """Without a command, opens the desktop app (or the terminal UI where Qt is not installed)."""
     for stream in (sys.stdout, sys.stderr):  # Windows consoles default to a legacy code page
         if hasattr(stream, "reconfigure"):
             stream.reconfigure(encoding="utf-8", errors="replace")
     _setup_logging(verbose)
     if ctx.invoked_subcommand is None:
-        ui()
+        try:
+            import PySide6  # noqa: F401 - the desktop app needs Qt
+        except ImportError:
+            ui()
+        else:
+            gui()
+
+
+@app.command()
+def gui(
+    profile: Annotated[str | None, typer.Option(help="Hardware profile (default by OS).")] = None,
+) -> None:
+    """Desktop app: translate videos, live translation, models and settings in one window."""
+    from livetrans.gui.app import run
+
+    raise typer.Exit(run(get_profile(profile)))
 
 
 @app.command()

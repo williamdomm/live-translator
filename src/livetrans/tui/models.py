@@ -11,9 +11,9 @@ from textual.containers import Horizontal
 from textual.screen import Screen
 from textual.widgets import Button, DataTable, Footer, Header, Label, RichLog
 
+from livetrans.application.models import download, free_gb, is_downloaded, profile_models
 from livetrans.config.catalog import CANDIDATES, cached_repos
 from livetrans.i18n import _
-from livetrans.tui.status import download, free_gb, is_downloaded, profile_models
 
 
 class ModelsScreen(Screen[None]):

@@ -8,10 +8,10 @@ pytest.importorskip("textual")
 
 from textual.widgets import Checkbox, DataTable, Input, SelectionList, Static
 
+from livetrans.application.live.launcher import live_command
 from livetrans.config.catalog import CANDIDATES
 from livetrans.config.profiles import PROFILES
 from livetrans.tui.app import LivetransApp
-from livetrans.tui.live import live_command
 
 SIZE = (140, 45)
 
