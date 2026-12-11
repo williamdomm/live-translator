@@ -182,3 +182,11 @@ def test_each_video_shows_its_own_progress_and_the_total_is_weighted(window, tmp
     first, second = (r.plan.est_s for r in batch.rows)
     assert batch.progress.value() == round(1000 * first / (first + second))  # weighted by estimated time
     assert page_mod.stage_shares(batch.rows[0].plan, voice_over=True)[-1] == ("voice-over", 0.3)
+
+
+def test_logo_and_every_icon_render(window):
+    from livetrans.gui import icons
+
+    assert not icons.app_icon().isNull() and not icons.logo_pixmap(64).isNull()
+    for name in [*icons._STROKE, *icons._FILLED]:
+        assert not icons.icon(name, "accent", 18).pixmap(18, 18).isNull(), name

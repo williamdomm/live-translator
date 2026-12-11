@@ -64,6 +64,7 @@ from livetrans.gui.widgets import (
     open_path,
     pref_bool,
     restyle,
+    set_icon,
 )
 from livetrans.i18n import _, ngettext
 from livetrans.presentation.labels import (
@@ -173,6 +174,7 @@ class BatchPage(Page):
         self.log_view.setMinimumHeight(140)
         self.body.addWidget(Collapsible(_("Details"), self.log_view))
         self._refresh_buttons()
+        self._summary()
 
     # ------------------------------------------------------------------ layout
     def _queue_panel(self) -> QWidget:
@@ -209,7 +211,8 @@ class BatchPage(Page):
         self.table.addAction(remove)
         card.layout_.addWidget(self.table)
         self.empty_hint = label(_("No videos yet — drop some above."), "hint")
-        card.layout_.addWidget(self.empty_hint)
+        self.empty_hint.setAlignment(Qt.AlignmentFlag.AlignCenter)
+        card.layout_.addWidget(self.empty_hint, 1)
         return card
 
     def _options_panel(self) -> QWidget:
@@ -252,7 +255,7 @@ class BatchPage(Page):
         group.addButton(self.in_folder)
         folder_row = QHBoxLayout()
         folder_row.addWidget(self.in_folder)
-        folder_row.addWidget(button(_("Choose…"), on_click=self._choose_out_dir))
+        folder_row.addWidget(button(_("Choose…"), on_click=self._choose_out_dir, icon_name="folder"))
         folder_row.addStretch(1)
         where.addWidget(self.next_to)
         where.addLayout(folder_row)
@@ -309,9 +312,9 @@ class BatchPage(Page):
         texts.addWidget(self.status)
         texts.addWidget(self.progress)
         row.addLayout(texts, 1)
-        self.open_btn = button(_("Open results"), on_click=self._open_results)
+        self.open_btn = button(_("Open results"), on_click=self._open_results, icon_name="open")
         self.open_btn.hide()
-        self.start_btn = button(_("Start"), "primary", self._start_or_stop)
+        self.start_btn = button(_("Start"), "primary", self._start_or_stop, icon_name="play")
         self.start_btn.setMinimumWidth(130)
         row.addWidget(self.open_btn)
         row.addWidget(self.start_btn)
@@ -609,6 +612,7 @@ class BatchPage(Page):
         self._running = running
         self.start_btn.setText(_("Stop") if running else _("Start"))
         self.start_btn.setProperty("role", "danger" if running else "primary")
+        set_icon(self.start_btn, "stop" if running else "play")
         restyle(self.start_btn)
         self.start_btn.setEnabled(True)
         self.drop.setEnabled(not running)

@@ -35,6 +35,7 @@ from livetrans.gui.widgets import (
     label,
     pref_bool,
     restyle,
+    set_icon,
 )
 from livetrans.i18n import _
 from livetrans.presentation.labels import LANG_LABELS, style_options
@@ -84,7 +85,7 @@ class LivePage(Page):
                 _("Reads subtitles that are already shown (drag a box around them)."),
             ),
         ):
-            choice = choice_button(title, text)
+            choice = choice_button(title, text, "sound" if value == "audio" else "subtitles")
             choice.setProperty("value", value)
             self.sources.addButton(choice)
             choices.addWidget(choice)
@@ -140,7 +141,7 @@ class LivePage(Page):
             ),
             1,
         )
-        row.addWidget(button(_("Open Privacy settings"), on_click=self._open_privacy))
+        row.addWidget(button(_("Open Privacy settings"), on_click=self._open_privacy, icon_name="open"))
         note.layout_.addLayout(row)
 
         return note
@@ -150,7 +151,7 @@ class LivePage(Page):
         row = QHBoxLayout()
         self.state = label(_("Not running."), "section")
         row.addWidget(self.state, 1)
-        self.start_btn = button(_("Start"), "primary", self._start_or_stop)
+        self.start_btn = button(_("Start"), "primary", self._start_or_stop, icon_name="play")
         self.start_btn.setMinimumWidth(130)
         row.addWidget(self.start_btn)
         run.layout_.addLayout(row)
@@ -225,6 +226,7 @@ class LivePage(Page):
     def _set_running(self, running: bool) -> None:
         self.start_btn.setText(_("Stop") if running else _("Start"))
         self.start_btn.setProperty("role", "danger" if running else "primary")
+        set_icon(self.start_btn, "stop" if running else "play")
         restyle(self.start_btn)
         if running:
             self.state.setText(_("Running — play your video. Subtitles appear over it."))

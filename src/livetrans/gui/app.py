@@ -5,12 +5,13 @@ from __future__ import annotations
 
 import sys
 
-from PySide6.QtCore import QByteArray, Qt
-from PySide6.QtGui import QCloseEvent, QKeySequence, QShortcut
+from PySide6.QtCore import QByteArray, QSize, Qt
+from PySide6.QtGui import QCloseEvent, QIcon, QKeySequence, QShortcut
 from PySide6.QtWidgets import (
     QApplication,
     QButtonGroup,
     QHBoxLayout,
+    QLabel,
     QMainWindow,
     QMessageBox,
     QPushButton,
@@ -24,6 +25,7 @@ from livetrans.config.profiles import Profile, get_profile
 from livetrans.config.runtime import prepare_ui_process
 from livetrans.config.settings import get_settings
 from livetrans.gui import theme
+from livetrans.gui.icons import app_icon, icon, logo_pixmap
 from livetrans.gui.pages.batch import BatchPage
 from livetrans.gui.pages.live import LivePage
 from livetrans.gui.pages.models import ModelsPage
@@ -72,18 +74,28 @@ class MainWindow(QMainWindow):
         side = QVBoxLayout(sidebar)
         side.setContentsMargins(12, 18, 12, 12)
         side.setSpacing(4)
+        brand_row = QHBoxLayout()
+        brand_row.setContentsMargins(10, 0, 0, 16)
+        brand_row.setSpacing(10)
+        mark = QLabel()
+        mark.setPixmap(logo_pixmap(28))
         brand = label("livetrans")
         brand.setObjectName("brand")
-        side.addWidget(brand)
+        brand_row.addWidget(mark)
+        brand_row.addWidget(brand)
+        brand_row.addStretch(1)
+        side.addLayout(brand_row)
         pages = (
-            (_("Translate videos"), self.batch, "Ctrl+1"),
-            (_("Live translation"), self.live, "Ctrl+2"),
-            (_("Models"), self.models, "Ctrl+3"),
-            (_("Settings"), self.settings, "Ctrl+,"),
+            (_("Translate videos"), self.batch, "Ctrl+1", "film"),
+            (_("Live translation"), self.live, "Ctrl+2", "live"),
+            (_("Models"), self.models, "Ctrl+3", "models"),
+            (_("Settings"), self.settings, "Ctrl+,", "settings"),
         )
-        for i, (title, page, keys) in enumerate(pages):
+        for i, (title, page, keys, glyph) in enumerate(pages):
             self.stack.addWidget(page)
             item = QPushButton(title)
+            item.setIcon(nav_icon(glyph))
+            item.setIconSize(QSize(18, 18))
             item.setCheckable(True)
             item.setCursor(Qt.CursorShape.PointingHandCursor)
             item.setToolTip(keys.replace("Ctrl", "⌘" if sys.platform == "darwin" else "Ctrl"))
@@ -152,6 +164,14 @@ class MainWindow(QMainWindow):
         event.accept()
 
 
+def nav_icon(name: str) -> QIcon:
+    """A sidebar icon: quiet when the page is not shown, in the accent colour when it is."""
+    result = QIcon()
+    result.addPixmap(icon(name, "muted", 18).pixmap(18, 18), QIcon.Mode.Normal, QIcon.State.Off)
+    result.addPixmap(icon(name, "accent", 18).pixmap(18, 18), QIcon.Mode.Normal, QIcon.State.On)
+    return result
+
+
 _windows: list[MainWindow] = []  # keeps the current window alive
 
 
@@ -178,6 +198,7 @@ def run(profile: Profile | None = None) -> int:
     app = QApplication.instance() or QApplication(sys.argv)
     assert isinstance(app, QApplication)
     theme.apply(app)
+    app.setWindowIcon(app_icon())
     set_language(get_settings().ui_language)
     window = MainWindow(profile or get_profile())
     _windows[:] = [window]

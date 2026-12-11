@@ -35,7 +35,7 @@ class SettingsPage(Page):
         out_row = QHBoxLayout()
         self.out_label = label("")
         out_row.addWidget(self.out_label, 1)
-        out_row.addWidget(button(_("Choose…"), on_click=self._choose_out))
+        out_row.addWidget(button(_("Choose…"), on_click=self._choose_out, icon_name="folder"))
         out_row.addWidget(button(_("Next to each video"), on_click=lambda: self._set_out(None)))
         form.addRow(_("Results of video translation"), out_row)
         self._show_out(settings.batch_out_dir)
@@ -67,9 +67,17 @@ class SettingsPage(Page):
         folders = Card()
         folders.layout_.addWidget(label(_("Folders"), "section"))
         row = QHBoxLayout()
-        row.addWidget(button(_("Open models folder"), on_click=lambda: open_path(settings.models_dir)))
         row.addWidget(
-            button(_("Open logs folder"), on_click=lambda: open_path(settings.models_dir.parent / "logs"))
+            button(
+                _("Open models folder"), on_click=lambda: open_path(settings.models_dir), icon_name="folder"
+            )
+        )
+        row.addWidget(
+            button(
+                _("Open logs folder"),
+                on_click=lambda: open_path(settings.models_dir.parent / "logs"),
+                icon_name="folder",
+            )
         )
         row.addStretch(1)
         folders.layout_.addLayout(row)

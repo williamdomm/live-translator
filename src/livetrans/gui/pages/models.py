@@ -10,7 +10,6 @@ from PySide6.QtWidgets import (
     QHBoxLayout,
     QHeaderView,
     QProgressBar,
-    QPushButton,
     QTableWidget,
     QTableWidgetItem,
     QWidget,
@@ -20,6 +19,7 @@ from livetrans.application.models import download, free_gb, is_downloaded, missi
 from livetrans.config.catalog import CANDIDATES, Candidate, cached_repos
 from livetrans.config.hardware import detect
 from livetrans.config.profiles import Profile
+from livetrans.gui.icons import icon
 from livetrans.gui.theme import status_color
 from livetrans.gui.widgets import Card, Page, button, label
 from livetrans.i18n import _, ngettext
@@ -64,7 +64,7 @@ class ModelsPage(Page):
         row = QHBoxLayout()
         self.summary = label("", wrap=True)
         row.addWidget(self.summary, 1)
-        self.get_all = button("", "primary", self.download_needed)
+        self.get_all = button("", "primary", self.download_needed, icon_name="download")
         row.addWidget(self.get_all)
         top.layout_.addLayout(row)
         self.bar = QProgressBar()
@@ -119,13 +119,13 @@ class ModelsPage(Page):
                     item.setToolTip(f"{c.repo}\n{c.license}\n{c.note}".strip())
                 self.table.setItem(i, col, item)
             if here:
-                item = QTableWidgetItem(_("On this computer"))
+                item = QTableWidgetItem(icon("check", "ok", 14), _("On this computer"))
                 item.setForeground(status_color("ok"))
                 self.table.setItem(i, 4, item)
                 self.table.removeCellWidget(i, 4)
             else:
                 self.table.setItem(i, 4, QTableWidgetItem(""))
-                get = QPushButton(_("Download"))
+                get = button(_("Download"), icon_name="download")
                 get.setEnabled(not self._busy)
                 get.clicked.connect(lambda _c=False, name=c.name: self.download([name]))
                 holder = QWidget()

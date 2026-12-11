@@ -150,7 +150,7 @@ def stylesheet(t: Tokens | None = None) -> str:
     QToolTip {{ background: {t.text}; color: {t.bg}; border: none; padding: 6px 8px; }}
 
     #sidebar {{ background: {t.sidebar}; border-right: 1px solid {t.border}; }}
-    #brand {{ font-family: {serif}; font-size: 22px; padding: 2px 12px 18px 12px; background: transparent; }}
+    #brand {{ font-family: {serif}; font-size: 22px; background: transparent; }}
     #sidebar QPushButton {{
         text-align: left; padding: 9px 12px; border: 1px solid transparent; border-radius: 9px;
         font-size: 14px; background: transparent;

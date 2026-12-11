@@ -21,6 +21,8 @@ SolidCompression=yes
 DiskSpanning=no
 WizardStyle=modern
 LicenseFile=..\..\LICENSE
+SetupIconFile=livetrans.ico
+UninstallDisplayIcon={app}\livetrans-app.exe
 UninstallDisplayName={#AppName}
 
 [Tasks]

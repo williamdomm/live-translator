@@ -5,7 +5,7 @@ from __future__ import annotations
 from collections.abc import Callable
 from pathlib import Path
 
-from PySide6.QtCore import QSettings, Qt, QUrl, Signal
+from PySide6.QtCore import QSettings, QSize, Qt, QUrl, Signal
 from PySide6.QtGui import QDesktopServices, QDragEnterEvent, QDragLeaveEvent, QDropEvent
 from PySide6.QtWidgets import (
     QFormLayout,
@@ -33,14 +33,33 @@ def label(text: str, role: str | None = None, *, wrap: bool = False) -> QLabel:
     return widget
 
 
-def button(text: str, role: str | None = None, on_click: Callable[[], object] | None = None) -> QPushButton:
+ICON_ROLE = {"primary": "white", "danger": "bg", "link": "accent"}  # icon colour on each button style
+
+
+def button(
+    text: str,
+    role: str | None = None,
+    on_click: Callable[[], object] | None = None,
+    *,
+    icon_name: str | None = None,
+) -> QPushButton:
     widget = QPushButton(text)
     if role:
         widget.setProperty("role", role)
     widget.setCursor(Qt.CursorShape.PointingHandCursor)
+    if icon_name:
+        set_icon(widget, icon_name)
     if on_click:
         widget.clicked.connect(lambda _checked=False: on_click())
     return widget
+
+
+def set_icon(widget: QPushButton, name: str) -> None:
+    """Give a button a line icon in the colour that suits its style."""
+    from livetrans.gui.icons import icon
+
+    widget.setIcon(icon(name, ICON_ROLE.get(str(widget.property("role") or ""), "text"), 16))
+    widget.setIconSize(QSize(16, 16))
 
 
 def form_layout() -> QFormLayout:
@@ -164,6 +183,11 @@ class DropZone(QFrame):
         self.setMinimumHeight(170)
         layout = QVBoxLayout(self)
         layout.setAlignment(Qt.AlignmentFlag.AlignCenter)
+        from livetrans.gui.icons import icon
+
+        glyph = QLabel()
+        glyph.setPixmap(icon("upload", "accent", 30).pixmap(30, 30))
+        glyph.setAlignment(Qt.AlignmentFlag.AlignCenter)
         title = QLabel(_("Drop videos or folders here"))
         title.setObjectName("dropTitle")
         title.setAlignment(Qt.AlignmentFlag.AlignCenter)
@@ -171,14 +195,14 @@ class DropZone(QFrame):
         hint.setAlignment(Qt.AlignmentFlag.AlignCenter)
         buttons = QHBoxLayout()
         buttons.setAlignment(Qt.AlignmentFlag.AlignCenter)
-        buttons.addWidget(button(_("Add videos…"), on_click=on_add_files))
-        buttons.addWidget(button(_("Add a folder…"), on_click=on_add_folder))
+        buttons.addWidget(button(_("Add videos…"), on_click=on_add_files, icon_name="add"))
+        buttons.addWidget(button(_("Add a folder…"), on_click=on_add_folder, icon_name="folder"))
         layout.setSpacing(8)
-        for w in (title, hint):
+        for w in (glyph, title, hint):
             layout.addWidget(w)
         layout.addSpacing(4)
         layout.addLayout(buttons)
-        self._large = (hint,)
+        self._large = (glyph, hint)
 
     def set_compact(self, compact: bool) -> None:
         """A slim bar once videos are listed, so the list gets the room."""
@@ -248,17 +272,27 @@ class ProgressCell(QWidget):
             restyle(self.bar)
 
 
-def choice_button(title: str, text: str) -> QPushButton:
-    """A large selectable card: a bold title and a quieter line under it."""
+def choice_button(title: str, text: str, icon_name: str | None = None) -> QPushButton:
+    """A large selectable card: an icon, a bold title and a quieter line under it."""
+    from livetrans.gui.icons import icon
+
     card = QPushButton()
     card.setProperty("role", "choice")
     card.setCheckable(True)
     card.setCursor(Qt.CursorShape.PointingHandCursor)
     card.setMinimumHeight(78)
-    layout = QVBoxLayout(card)
-    layout.setContentsMargins(16, 12, 16, 12)
-    layout.setSpacing(3)
+    row = QHBoxLayout(card)
+    row.setContentsMargins(16, 12, 16, 12)
+    row.setSpacing(14)
+    if icon_name:
+        glyph = QLabel()
+        glyph.setPixmap(icon(icon_name, "accent", 26).pixmap(26, 26))
+        glyph.setAttribute(Qt.WidgetAttribute.WA_TransparentForMouseEvents)
+        row.addWidget(glyph, 0, Qt.AlignmentFlag.AlignTop)
+    texts = QVBoxLayout()
+    texts.setSpacing(3)
     for w in (label(title, "name"), label(text, "muted", wrap=True)):
         w.setAttribute(Qt.WidgetAttribute.WA_TransparentForMouseEvents)
-        layout.addWidget(w)
+        texts.addWidget(w)
+    row.addLayout(texts, 1)
     return card

@@ -8,6 +8,7 @@ from PyInstaller.utils.hooks import collect_all, collect_data_files, collect_sub
 
 ROOT = Path(SPECPATH).parent
 TOOLS = Path(os.environ["LIVETRANS_TOOLS_DIR"])  # llama.cpp binaries for this platform
+ICON = str(ROOT / "packaging" / "windows" / "livetrans.ico") if sys.platform == "win32" else None
 
 datas = collect_data_files("livetrans")  # UI stylesheets, translations, catalogs
 binaries = []
@@ -45,7 +46,7 @@ exe = EXE(
     exclude_binaries=True,
     name="livetrans",
     console=True,  # command line, terminal UI, and the child process of live mode
-    icon=None,
+    icon=ICON,
     codesign_identity=None,
     entitlements_file=None,
 )
@@ -60,7 +61,7 @@ if sys.platform == "win32":
             exclude_binaries=True,
             name="livetrans-app",
             console=False,
-            icon=None,
+            icon=ICON,
         )
     )
 coll = COLLECT(*executables, a.binaries, a.datas, name="livetrans")

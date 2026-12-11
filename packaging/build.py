@@ -120,6 +120,7 @@ def macos_app(frozen: Path) -> Path:
     (contents / "MacOS").mkdir(parents=True)
     (contents / "Resources").mkdir()
     shutil.move(frozen, contents / "Resources" / "livetrans")
+    shutil.copy2(ROOT / "packaging" / "macos" / "livetrans.icns", contents / "Resources" / "livetrans.icns")
     launcher = contents / "MacOS" / "livetrans-launcher"
     shutil.copy2(ROOT / "packaging" / "macos" / "launcher.sh", launcher)
     launcher.chmod(0o755)
