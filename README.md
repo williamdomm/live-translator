@@ -32,8 +32,9 @@ Vietnamese voice-over. Every model runs on your own machine: no cloud services, 
 - **Resumable**: every step is cached, so an interrupted run continues where it stopped.
 - **Terminal UI and CLI**: an interactive Textual interface (English or Vietnamese) for everyday use, and a
   scriptable command line with the same capabilities.
-- **Tuned for modest hardware**: hardware profiles pick models and settings for an Apple M1 with 16 GB and for
-  a Windows laptop with a 2 GB GeForce 940MX.
+- **Sized to the machine**: the app reads the machine's memory and graphics memory and picks the models and
+  how much work runs at once, from a Windows laptop with a 2 GB GeForce 940MX up to large Apple silicon or
+  NVIDIA machines.
 
 | Mode | Input | Output |
 |---|---|---|
@@ -68,8 +69,13 @@ video ─► best source: subtitle file ─► embedded text subtitles ─► au
   scene's earlier lines with their translations, the film's names glossary, forms of address already used
   and, on larger machines, a running scene summary and the next lines. The prompt is ordered from the
   most stable to the most variable part, so llama.cpp reuses its cache and only the new line is processed.
-- **One heavy model at a time.** Speech recognition, translation and voice-over run as separate stages;
-  starting one releases the others, which keeps a full batch run near 3.3 GB on a 16 GB Mac.
+- **Scenes translated in parallel.** A film is split into scenes at long silences; each scene keeps its
+  own context, so several are translated at once on separate llama.cpp slots. Text generation is limited by
+  memory bandwidth, so a second scene costs little more than the first.
+- **Stages side by side where the hardware allows.** When speech recognition runs on the processor and
+  translation on a graphics card (Windows), each scene is translated as soon as it is recognized. On Apple
+  silicon both share one GPU, so the stages run one after the other and only one heavy model is loaded at
+  a time.
 - **Resumable.** Every stage writes its result next to the output, so a stopped run continues where it
   stopped, including halfway through a translation.
 
@@ -92,15 +98,17 @@ spoken and is replaced by the final one.
 
 - **Ports and adapters.** Pure domain logic (context, timing, progress) sits behind typed ports; every
   library and OS API lives in an adapter, imported lazily, so each machine installs only what it uses.
-- **Hardware profiles.** One profile per reference machine picks the model and tuning for every stage;
-  speeds measured on each machine refine later time estimates.
+- **Hardware profiles.** A base profile per platform, tuned on a reference machine, is sized to the machine
+  it runs on (memory, graphics memory); speeds measured on each machine refine later time estimates. One
+  codebase serves both platforms: platform differences live in adapters and packaging, not in forks.
 - **Measured, not assumed.** Latency, memory and subtitle accuracy have repeatable benchmarks
   (`livetrans bench`), and the numbers are in [docs/](docs).
 
 ## Models
 
-Models are selected per hardware profile. The profile is chosen automatically from the operating system and
-can be overridden with `--profile` or `LIVETRANS_PROFILE`.
+Models are selected per hardware profile. The base profile follows the operating system and is then sized to
+the machine; `--profile` or `LIVETRANS_PROFILE` selects a base profile exactly as written (for benchmarks).
+The table shows the two reference machines.
 
 | Stage | `mac-m1` (Apple M1, 16 GB) | `win-940mx` (GeForce 940MX, 2 GB VRAM) |
 |---|---|---|
@@ -112,8 +120,19 @@ can be overridden with `--profile` or `LIVETRANS_PROFILE`.
 | Vietnamese voice-over | VieNeu-TTS v3 Turbo (int8) | VieNeu-TTS v3 Turbo (fp32) |
 | OCR | Apple Vision | RapidOCR (ONNX) |
 
-Run `livetrans models` for sizes, licenses and alternative candidates, and `livetrans profiles` for the full
-configuration of each profile. Model weights are distributed under their own licenses.
+How the base profile is sized to other machines:
+
+| Machine | Batch translation | Scenes at once | Recognition and translation |
+|---|---|---|---|
+| Mac, under 12 GB | Hy-MT3-1.8B, no glossary model | 1 | one after the other |
+| Mac, 16 GB / 24 GB / 48 GB and more | Hy-MT3-7B | 2 / 3 / 4 | one after the other (shared GPU) |
+| Windows, graphics memory under 4 GB | Hy-MT3-1.8B | 2 | side by side with 12 GB RAM or more |
+| Windows, 4–6 GB | Hy-MT3-1.8B, longer context | 3 | side by side with 12 GB RAM or more |
+| Windows, 6 GB / 10 GB and more | Hy-MT3-7B (+ glossary model from 10 GB) | 2 / 3 | side by side once the model fits on the card (about 7 GB) |
+
+Run `livetrans models` for sizes, licenses and alternative candidates, and `livetrans profiles` for what was
+detected on this machine and the full configuration of each profile. Model weights are distributed under
+their own licenses.
 
 ## Installation
 

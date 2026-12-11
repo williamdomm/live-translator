@@ -6,7 +6,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: livetrans 0.1\n"
 "Report-Msgid-Bugs-To: https://github.com/williamdomm/live-translator/issues\n"
-"POT-Creation-Date: 2026-12-10 10:03+0700\n"
+"POT-Creation-Date: 2026-12-11 15:07+0700\n"
 "PO-Revision-Date: 2026-12-09 14:20+0700\n"
 "Last-Translator: livetrans contributors\n"
 "Language: vi\n"
@@ -52,6 +52,9 @@ msgstr "  tiếp tục dịch từ câu {i}/{n}"
 #, python-brace-format
 msgid "  source: reusing {n} existing lines"
 msgstr "  nguồn: dùng lại {n} câu đã có"
+
+msgid "  translating each scene as soon as it is recognized…"
+msgstr "  dịch từng cảnh ngay khi nhận dạng xong…"
 
 #, python-brace-format
 msgid "  translating: {done:.0f}/{total:.0f} lines"

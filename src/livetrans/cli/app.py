@@ -298,8 +298,13 @@ def models() -> None:
 
 @app.command()
 def profiles() -> None:
-    """Show the model chosen for each stage on each hardware profile."""
+    """Show what this machine has, the profile sized to it, and every base profile."""
+    from livetrans.config.hardware import detect
+
+    console.print(f"This machine: {detect().describe()}")
+    console.print_json(get_profile().model_dump_json())
     for p in PROFILES.values():
+        console.print(f"\nBase profile {p.name}:")
         console.print_json(p.model_dump_json())
 
 

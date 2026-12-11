@@ -15,6 +15,9 @@ from enum import StrEnum
 
 from pydantic import BaseModel, ConfigDict
 
+from livetrans.config.catalog import CANDIDATES
+from livetrans.config.hardware import Hardware
+
 
 class Profile(BaseModel):
     model_config = ConfigDict(frozen=True)
@@ -42,6 +45,12 @@ class Profile(BaseModel):
     # batch recognizer per film language, overriding batch_stt (which also detects the language)
     batch_stt_by_lang: dict[str, str] = {}
     gpu_memory_mb: int | None = None  # a model larger than ~3/4 of this is split between GPU and CPU
+    # batch: scenes translated at once (llama-server slots); generation is memory-bandwidth bound, so a
+    # few sequences cost little more than one
+    mt_slots: int = 1
+    # batch: translate the scenes already recognized while recognition goes on (both model groups in
+    # memory at once; on Windows recognition runs on the CPU and translation on the graphics card)
+    overlap_stages: bool = False
     # rough speeds for batch time estimates
     est_mt_s_per_line: float = 1.0
     est_stt_rtf: float = 0.2
@@ -129,7 +138,45 @@ def detect_profile() -> str:
     return "win-940mx" if sys.platform == "win32" else "mac-m1"
 
 
+def fit_to(profile: Profile, hw: Hardware) -> Profile:
+    """The base profile sized to the machine it runs on: the reference machines (M1 16 GB, 940MX 2 GB
+    with 12 GB RAM) keep their measured settings; smaller machines step down, larger ones use the larger
+    translation model and translate more scenes at once. Unknown values never step up."""
+    ram = hw.ram_gb or 0.0
+    # recognition and translation side by side only when they use different hardware (recognition on the
+    # processor, translation on a graphics card): on Apple silicon both use the one GPU, and an M1 took
+    # 12 % longer that way (recognition alone ran 2x slower)
+    update: dict[str, object] = {"overlap_stages": hw.os != "mac" and ram >= 12}
+    if hw.os == "mac":  # shared memory: RAM decides everything
+        if ram and ram < 12:
+            update |= {"mt": "hymt3-1.8b-q4", "memory_llm": None, "mt_slots": 1, "context_lines": (6, 12)}
+        else:
+            update |= {"mt_slots": 4 if ram >= 48 else 3 if ram >= 24 else 2}
+    else:  # a separate graphics card: its memory decides the translation model
+        vram = hw.vram_gb or 0.0
+        if vram >= 6:
+            update |= {"mt": "hymt3-7b-q4", "mt_slots": 3 if vram >= 10 else 2, "context_lines": (8, 16)}
+            update |= {"memory_llm": "qwen3-4b-q4" if vram >= 10 else None, "est_mt_s_per_line": 1.5}
+        elif vram >= 4:
+            update |= {"mt_slots": 3, "context_lines": (8, 16), "est_mt_s_per_line": 1.5}
+        else:
+            update |= {"mt_slots": 2}
+        if vram:
+            update["gpu_memory_mb"] = round(vram * 1024)
+        # side by side only when translation stays on the graphics card: a model split onto the processor
+        # would compete with recognition for it (and for memory)
+        mt = CANDIDATES[str(update.get("mt", profile.mt))]
+        card_mb = float(update.get("gpu_memory_mb", profile.gpu_memory_mb) or 0)  # type: ignore[arg-type]
+        update["overlap_stages"] = bool(update["overlap_stages"]) and mt.size_mb <= 0.75 * card_mb
+    return profile.model_copy(update=update)
+
+
 def get_profile(name: str | None = None) -> Profile:
+    """A profile named on the command line is used as written (for benchmarks); otherwise the saved or
+    detected one is sized to this machine."""
+    from livetrans.config.hardware import detect
     from livetrans.config.settings import get_settings
 
-    return PROFILES[name or get_settings().profile or detect_profile()]
+    if name:
+        return PROFILES[name]
+    return fit_to(PROFILES[get_settings().profile or detect_profile()], detect())

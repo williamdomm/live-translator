@@ -66,8 +66,12 @@ class LlamaServer:
         draft_max: int = 8,
         speculation: str | None = None,
         kv_cache_type: str | None = None,
+        slots: int = 1,
+        cpu_threads: int | None = None,
     ) -> None:
-        """`draft_model_path`: a small model of the same family (shared tokenizer) proposes tokens the
+        """`slots`: requests served at once, each with its own `ctx` tokens of KV cache; a client pins a
+        stream of related requests to one slot (`id_slot`) so its prompt prefix stays cached there.
+        `draft_model_path`: a small model of the same family (shared tokenizer) proposes tokens the
         main model verifies in one pass -> same output, fewer slow steps (speculative decoding).
         `speculation`: a draft-free method instead, e.g. "ngram-cache" (reuses n-grams from the prompt)."""
         exe = find_llama_server(binary)
@@ -85,15 +89,17 @@ class LlamaServer:
             str(self.port),
             *(["-ngl", str(n_gpu_layers)] if n_gpu_layers is not None else []),
             "-c",
-            str(ctx),
+            str(ctx * slots),
             "--jinja",
-            # one slot: lines are translated one after another, so every request lands on the same
-            # KV cache and only the new tail of the prompt is evaluated (4 auto slots defeated this)
+            # explicit slots: with automatic ones, consecutive lines landed on different KV caches and
+            # the shared prompt prefix was evaluated again every time
             "-np",
-            "1",
+            str(slots),
             "--cache-reuse",
             "256",
         ]
+        if cpu_threads:
+            self._cmd += ["-t", str(cpu_threads), "-tb", str(cpu_threads), "--poll", "0"]
         if kv_cache_type:  # a quantized V cache requires flash attention
             self._cmd += ["-fa", "on", "-ctk", kv_cache_type, "-ctv", kv_cache_type]
         if draft_model_path:

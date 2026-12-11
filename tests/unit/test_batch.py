@@ -4,7 +4,7 @@ from livetrans.adapters.media import ffmpeg as media
 from livetrans.adapters.media.subtitles import Cue, parse_subtitles, read_subtitles, wrap, write_srt
 from livetrans.application.batch.discover import find_videos, parse_selection, sidecar_subtitles
 from livetrans.application.batch.job import BatchOptions, clashing_names, plan_video, run_video
-from livetrans.application.batch.translate import merge_cues, translate_cues
+from livetrans.application.batch.translate import merge_cues, section_size, split_sections, translate_cues
 from livetrans.config.profiles import PROFILES
 from livetrans.domain.text import detect_lang
 from livetrans.domain.types import Lang
@@ -134,7 +134,7 @@ async def test_translate_cues_lookahead_resume_and_scene_cut():
         cues, Lang.EN, Lang.VI, mt, lookahead=2, on_progress=saved.append, save_every=2
     )
     assert [c.translation for c in out] == ["[vi] a", "[vi] b", "[vi] c", "[vi] d"]
-    assert mt.contexts[0].upcoming == ("b", "c") and mt.contexts[2].upcoming == ("d",)
+    assert mt.contexts[0].upcoming == ("b", "c") and mt.contexts[2].upcoming == ()  # "d" is another scene
     assert len(mt.contexts[2].lines) == 2 and mt.contexts[3].lines == ()  # 37 s gap = new scene
     assert saved
     mt2 = FakeTranslator()
@@ -344,3 +344,33 @@ def test_wrap_never_makes_a_third_line():
     assert abs(len(lines[0]) - len(lines[1])) < 12
     assert wrap("Nằm xuống!", Lang.VI) == "Nằm xuống!"
     assert wrap("援護する、行け行け行け！", Lang.JA) == "援護する、行け行け行け！"
+
+
+def test_sections_split_at_long_silences_cuts_and_size():
+    cues = [Cue(t, t + 1, f"l{t}") for t in (0, 2, 4, 30, 32, 34, 36, 50, 52)]
+    assert split_sections(cues) == [(0, 3), (3, 7), (7, 9)]  # 26 s and 14 s of silence
+    assert split_sections(cues, gap_s=20) == [(0, 3), (3, 9)]
+    assert split_sections(cues, cuts=[33.0]) == [(0, 3), (3, 5), (5, 7), (7, 9)]
+    sized = split_sections(cues, gap_s=100, max_lines=4)
+    assert all(b - a <= 4 for a, b in sized) and sized[0] == (0, 3)  # cut at the longest pause first
+    assert section_size(500, 1) == 0 and section_size(500, 2) == 84 and section_size(60, 4) == 40
+
+
+async def test_slots_translate_sections_at_once_in_film_order():
+    class Pinned(FakeTranslator):
+        def __init__(self) -> None:
+            super().__init__(token_delay_s=0.001)
+            self.slots: list[int] = []
+
+        def for_slot(self, slot: int) -> FakeTranslator:
+            self.slots.append(slot)
+            return self
+
+    cues = [Cue(t * 20, t * 20 + 1, f"line {t}") for t in range(6)]  # six scenes
+    mt = Pinned()
+    out = await translate_cues(cues, Lang.EN, Lang.VI, mt, slots=3)
+    assert [c.text for c in out] == [c.text for c in cues]
+    assert all(c.translation == f"[vi] {c.text}" for c in out)
+    assert sorted(mt.slots) == [0, 1, 2]
+    again = await translate_cues(cues, Lang.EN, Lang.VI, FakeTranslator(), done=out[:4], slots=3)
+    assert [c.translation for c in again] == [c.translation for c in out]  # resumed by line, not index

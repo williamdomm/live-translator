@@ -34,6 +34,9 @@ msgstr ""
 msgid "  source: reusing {n} existing lines"
 msgstr ""
 
+msgid "  translating each scene as soon as it is recognized…"
+msgstr ""
+
 #, python-brace-format
 msgid "  translating: {done:.0f}/{total:.0f} lines"
 msgstr ""

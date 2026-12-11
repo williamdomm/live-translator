@@ -119,8 +119,10 @@ def recognize(
     progress: Progress | None = None,
     *,
     word_level: bool = True,
+    on_cues: Callable[[list[TimedText]], None] | None = None,
 ) -> list[TimedText]:
-    """Speech-timed cues (start of the first word, end of the last) for every chunk of speech."""
+    """Speech-timed cues (start of the first word, end of the last) for every chunk of speech.
+    `on_cues` receives each chunk's cues as soon as they are recognized (film order)."""
     total = sum(b - a for a, b in speech.chunks)
     done = 0.0
     cues: list[TimedText] = []
@@ -136,8 +138,12 @@ def recognize(
             placed = _place(Word(start + w.start, start + w.end, w.text), inside)
             if placed:
                 by_region.setdefault(placed[0], []).append(placed[1])
+        found: list[TimedText] = []
         for region in sorted(by_region):  # a pause the detector heard always ends a cue
-            cues += words_to_cues(by_region[region], language or "")
+            found += words_to_cues(by_region[region], language or "")
+        cues += found
+        if on_cues and found:
+            on_cues(found)
         done += b - a
         if progress:
             progress("recognize", done, total)

@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import copy
 from collections.abc import AsyncIterator, Sequence
 from dataclasses import dataclass
 from typing import Any, cast
@@ -43,7 +44,10 @@ class LlamaTranslator:
         max_tokens: int = 200,
         preferences: Sequence[str] | None = None,
         style: Style = Style.NATURAL,
+        slot: int | None = None,
     ) -> None:
+        self.base_url = base_url
+        self.slot = slot
         self._client = local_client(base_url)
         self.prompt = prompt
         self._build = BUILDERS[prompt]
@@ -51,6 +55,12 @@ class LlamaTranslator:
         self.max_tokens = max_tokens
         self.preferences = preferences
         self.style = style
+
+    def for_slot(self, slot: int) -> LlamaTranslator:
+        """The same translator pinned to one server slot, so a scene's prompts reuse that slot's cache."""
+        other = copy.copy(self)
+        other.slot = slot
+        return other
 
     async def translate(self, seg: Segment, target: Lang, ctx: ContextPack) -> AsyncIterator[str]:
         messages = cast(
@@ -64,7 +74,11 @@ class LlamaTranslator:
             max_tokens=self.max_tokens,
             temperature=self._sampling.temperature,
             top_p=self._sampling.top_p,
-            extra_body={"cache_prompt": True, **self._sampling.extra},
+            extra_body={
+                "cache_prompt": True,
+                **({"id_slot": self.slot} if self.slot is not None else {}),
+                **self._sampling.extra,
+            },
         )
         stripper = ThinkStripper()
         async for chunk in stream:

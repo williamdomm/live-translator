@@ -27,11 +27,11 @@ def check_speech_supported(target: Lang) -> None:
 class Engines:
     """The heavy models of a batch run, loaded when a step first needs them.
 
-    Only one group is in memory at a time: speech recognition, translation (with the optional glossary
-    LLM), or voice-over. Asking for one frees the others, so a multi-video run never holds Whisper or
-    VieNeu next to the translation model (measured on an M1: Whisper 2.5 GB, VieNeu up to 3.7 GB while
-    speaking, Hy-MT3-7B's server 1.2 GB on top of its memory-mapped weights). Reloading costs seconds;
-    the weights stay in the OS file cache.
+    Normally one group is in memory at a time: speech recognition, translation (with the optional glossary
+    LLM), or voice-over. Asking for one frees the others, so a multi-video run never holds VieNeu next
+    to the translation model, nor Whisper unless the profile overlaps recognition and translation
+    (measured on an M1: Whisper 2.5 GB, VieNeu up to 3.7 GB while speaking, Hy-MT3-7B's server 1.2 GB
+    on top of its memory-mapped weights). Reloading costs seconds; the weights stay in the OS file cache.
     """
 
     def __init__(
@@ -85,9 +85,12 @@ class Engines:
         self.release_synth()
 
     def _only(self, group: str) -> None:
-        if group != "stt":
+        """Free the other groups; a profile that overlaps the stages keeps recognition and translation
+        loaded together (sized to the machine's memory in profiles.fit_to)."""
+        together = self.profile.overlap_stages and group in ("stt", "mt")
+        if group != "stt" and not together:
             self.release_transcriber()
-        if group != "mt":
+        if group != "mt" and not together:
             self.release_translator()
         if group != "tts":
             self.release_synth()
@@ -115,7 +118,14 @@ class Engines:
 
             c = CANDIDATES[self.profile.mt]
             server = self._llm_stack.enter_context(
-                translation_server(self.profile, self.allow_download, self.log_dir)
+                translation_server(
+                    self.profile,
+                    self.allow_download,
+                    self.log_dir,
+                    slots=self.profile.mt_slots,
+                    # recognition shares the processor while translation runs: keep the server off it
+                    cpu_threads=2 if self.profile.overlap_stages else None,
+                )
             )
             self._translator = LlamaTranslator(server.base_url, c.prompt, style=self.style)
         return self._translator

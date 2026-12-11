@@ -24,7 +24,13 @@ def _optional(name: str | None, allow_download: bool) -> str | None:
 
 
 def translation_server(
-    profile: Profile, allow_download: bool, log_dir: Path, *, live: bool = False
+    profile: Profile,
+    allow_download: bool,
+    log_dir: Path,
+    *,
+    live: bool = False,
+    slots: int = 1,
+    cpu_threads: int | None = None,
 ) -> LlamaServer:
     """The translation model (`live_mt` in live mode), with speculative decoding when the profile names
     a different, smaller draft model of the same family."""
@@ -40,6 +46,8 @@ def translation_server(
         log_path=log_dir / f"llama-{main.name}.log",
         draft_model_path=draft,
         speculation=None if draft else profile.mt_speculation,
+        slots=slots,
+        cpu_threads=None if too_big else cpu_threads,  # a split model needs the processor itself
     )
 
 

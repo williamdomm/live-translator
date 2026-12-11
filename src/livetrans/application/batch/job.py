@@ -11,7 +11,9 @@ Every step leaves its result in <out>/<video>.livetrans/, so a re-run continues 
 
 from __future__ import annotations
 
+import asyncio
 import contextlib
+import threading
 import time
 from collections.abc import Callable
 from dataclasses import dataclass, field, replace
@@ -30,7 +32,13 @@ from livetrans.adapters.media.subtitles import (
 )
 from livetrans.application.batch import speeds
 from livetrans.application.batch.discover import sidecar_subtitles
-from livetrans.application.batch.translate import merge_cues, translate_cues
+from livetrans.application.batch.translate import (
+    Sectioner,
+    SectionFeed,
+    merge_cues,
+    translate_cues,
+    translate_sections,
+)
 from livetrans.config.profiles import Profile
 from livetrans.domain.progress import RateMeter, format_duration
 from livetrans.domain.speech_timing import finish_timing
@@ -122,7 +130,10 @@ def _estimate(plan: Plan, opts: BatchOptions, profile: Profile) -> None:
     rate = speeds.load(profile)  # measured on this machine once it has run a film
     est = plan.info.duration * rate["stt_rtf"] if plan.source == "audio" else 0.0
     if not (plan.existing_target and not opts.force):
-        est += plan.est_lines * rate["mt_s_per_line"]
+        mt = plan.est_lines * rate["mt_s_per_line"]
+        overlap = plan.source == "audio" and profile.overlap_stages and not opts.scene_detect
+        # side by side, the slower stage sets the pace (plus the last scene, translated after the end)
+        est = max(est, mt) * 1.1 if overlap else est + mt
     if "speech" in opts.to:
         est += plan.est_lines * rate["tts_s_per_line"]
     plan.est_s = est
@@ -182,7 +193,7 @@ class _Job:
         if self.step:
             self.step(stage, done, total)
 
-    def _report(self, stage: str, done: float, total: float) -> None:
+    def _report(self, stage: str, done: float, total: float, *, eta: bool = True) -> None:
         """Progress bar on every unit; a progress line with the time left at most every 30 s."""
         self._step(stage, round(done), round(total))
         meter = self._meters.setdefault(stage, RateMeter())
@@ -196,9 +207,9 @@ class _Job:
             "translate": _("  translating: {done:.0f}/{total:.0f} lines"),
             "voice-over": _("  voice-over: {done:.0f}/{total:.0f} lines"),
         }[stage].format(pct=100 * done / max(total, 1e-9), done=done, total=total)
-        eta = meter.eta(total - done)
-        if eta is not None and done < total:
-            text += _(" · about {time} left").format(time=format_duration(eta))
+        left = meter.eta(total - done) if eta else None  # no estimate while the total still grows
+        if left is not None and done < total:
+            text += _(" · about {time} left").format(time=format_duration(left))
         self.log(text)
 
     def _units_per_s(self, stage: str) -> float | None:
@@ -218,6 +229,130 @@ class _Job:
         media.extract_subtitle(self.plan.video, ref, srt)
         return read_subtitles(srt)
 
+    def _find_speech(self) -> tuple[Path, Any, str | None]:
+        """Audio extracted, speech found, and the film's language (given, or detected from the speech)."""
+        from livetrans.adapters.vad.silero import SileroVad
+        from livetrans.application.batch.transcribe import decide_language, find_speech
+
+        plan = self.plan
+        wav = self.work / "audio16k.wav"
+        self.log(_("  extracting audio…"))
+        media.extract_audio(plan.video, wav)
+        speech = find_speech(str(wav), SileroVad())
+        detected = plan.source_lang.value if plan.source_lang else None
+        if detected is None and speech.chunks:
+            allowed = {lang.value for lang in Lang}
+            detected = decide_language(str(wav), speech, self.engines.transcriber(), allowed)
+        if plan.source_lang is None and detected:
+            plan.source_lang = lang_from_tag(detected)
+        return wav, speech, detected
+
+    def _recognize(
+        self,
+        wav: Path,
+        speech: Any,
+        detected: str | None,
+        on_cues: Callable[[list[Cue]], None] | None = None,
+    ) -> list[Cue]:
+        from livetrans.application.batch.transcribe import recognize
+
+        self.log(_("  recognizing speech…"))
+        started = time.perf_counter()
+
+        def progress(phase: str, done: float, total: float) -> None:
+            if phase == "recognize":
+                self._report("speech", done, total)
+
+        segs = recognize(
+            str(wav),
+            speech,
+            self.engines.transcriber(detected),
+            detected,
+            progress,
+            on_cues=(lambda found: on_cues([Cue(a, b, t) for a, b, t in found])) if on_cues else None,
+        )
+        if self.plan.info.duration and on_cues is None:  # shared with translation: not a clean speed
+            speeds.record(
+                self.engines.profile, "stt_rtf", (time.perf_counter() - started) / self.plan.info.duration
+            )
+        return [Cue(a, b, t) for a, b, t in segs]
+
+    def can_overlap(self) -> bool:
+        """Recognize and translate at once: speech to recognize, a profile with memory for both, and no
+        step that needs the whole film first (scene detection) or makes translation unnecessary."""
+        plan, opts = self.plan, self.opts
+        profile = getattr(self.engines, "profile", None)
+        return (
+            plan.source == "audio"
+            and bool(profile and profile.overlap_stages)
+            and not opts.scene_detect
+            and not (plan.existing_target and not opts.force)
+            and plan.source_lang is not self.target
+            and (opts.force or not (self.work / "source.json").exists())
+        )
+
+    async def recognize_and_translate(self) -> tuple[list[Cue], list[Cue] | None]:
+        """Recognition runs in a worker thread and hands over each stretch of dialogue as soon as a long
+        silence ends it; translation works on those stretches meanwhile. On Windows the two use different
+        hardware (processor and graphics card), so the film takes about as long as the slower stage.
+        Returns the recognized cues, and None for the translation when there is nothing to translate."""
+        wav, speech, detected = self._find_speech()
+        src = lang_from_tag(detected) if detected else None
+        if src is None or src is self.target or not speech.chunks:
+            cues = self._recognize(wav, speech, detected)
+            save_json(cues, self.work / "source.json")
+            return cues, None
+
+        loop = asyncio.get_running_loop()
+        feed = SectionFeed()
+        sectioner = Sectioner(feed, src)
+        stop = threading.Event()
+
+        def hand_over(found: list[Cue]) -> None:
+            if stop.is_set():
+                raise MediaError("recognition stopped: translation failed")
+            loop.call_soon_threadsafe(sectioner.add, found)
+
+        def run() -> list[Cue]:
+            try:
+                return self._recognize(wav, speech, detected, hand_over)
+            finally:
+                loop.call_soon_threadsafe(sectioner.close)
+
+        self.engines.transcriber(detected)  # load it here, not inside the thread
+        recognition = loop.run_in_executor(None, run)  # starts now, while the translation server loads
+        self.log(_("  translating each scene as soon as it is recognized…"))
+        tr_json = self._translation_file()
+        done = load_json(tr_json) if tr_json.exists() and not self.opts.force else []
+        profile = self.engines.profile
+        try:
+            translated = await translate_sections(
+                feed,
+                src,
+                self.target,
+                self.engines.translator(),
+                context_lines=profile.context_lines,
+                glossary=self.opts.glossary,
+                extractor=self.engines.memory(),
+                done=done,
+                on_progress=lambda rows: save_json(rows, tr_json),
+                on_line=lambda n, total: self._report("translate", n, total, eta=recognition.done()),
+                slots=profile.mt_slots,
+            )
+        except BaseException:
+            stop.set()
+            with contextlib.suppress(Exception):
+                await recognition  # never leave the recognizer running on models about to be freed
+            raise
+        cues = await recognition
+        save_json(cues, self.work / "source.json")
+        save_json(translated, tr_json)
+        return cues, translated
+
+    def _translation_file(self) -> Path:
+        suffix = "" if self.opts.style is Style.NATURAL else f".{self.opts.style.value}"
+        return self.work / f"translated.{self.target.value}{suffix}.json"
+
     def source_cues(self) -> list[Cue]:
         plan, src_json = self.plan, self.work / "source.json"
         if src_json.exists() and not self.opts.force:
@@ -225,32 +360,8 @@ class _Job:
             self.log(_("  source: reusing {n} existing lines").format(n=len(cues)))
             return cues
         if plan.source == "audio":
-            from livetrans.adapters.vad.silero import SileroVad
-            from livetrans.application.batch.transcribe import decide_language, find_speech, recognize
-
-            wav = self.work / "audio16k.wav"
-            self.log(_("  extracting audio…"))
-            media.extract_audio(plan.video, wav)
-            self.log(_("  recognizing speech…"))
-            started = time.perf_counter()
-
-            def progress(phase: str, done: float, total: float) -> None:
-                if phase == "recognize":
-                    self._report("speech", done, total)
-
-            speech = find_speech(str(wav), SileroVad())
-            detected = plan.source_lang.value if plan.source_lang else None
-            if detected is None and speech.chunks:
-                allowed = {lang.value for lang in Lang}
-                detected = decide_language(str(wav), speech, self.engines.transcriber(), allowed)
-            segs = recognize(str(wav), speech, self.engines.transcriber(detected), detected, progress)
-            if plan.info.duration:
-                speeds.record(
-                    self.engines.profile, "stt_rtf", (time.perf_counter() - started) / plan.info.duration
-                )
-            cues = [Cue(a, b, t) for a, b, t in segs]
-            if plan.source_lang is None and detected:
-                plan.source_lang = lang_from_tag(detected)
+            wav, speech, detected = self._find_speech()
+            cues = self._recognize(wav, speech, detected)
         else:
             assert plan.source_ref is not None
             cues = self.read_track(plan.source, plan.source_ref, "source")
@@ -270,8 +381,7 @@ class _Job:
         if src_lang is self.target:
             return [Cue(c.start, c.end, c.text, c.text, c.speaker) for c in cues]
 
-        suffix = "" if self.opts.style is Style.NATURAL else f".{self.opts.style.value}"
-        tr_json = self.work / f"translated.{self.target.value}{suffix}.json"
+        tr_json = self._translation_file()
         merged = merge_cues(cues, src_lang, recognized=self.plan.source == "audio")
         done = load_json(tr_json) if tr_json.exists() and not self.opts.force else []
         if done:
@@ -302,6 +412,7 @@ class _Job:
             on_progress=progress,
             scene_starts=cuts,
             on_line=lambda done, total: self._report("translate", done, total),
+            slots=self.engines.profile.mt_slots,
         )
         save_json(translated, tr_json)
         if rate := self._units_per_s("translate"):
@@ -375,15 +486,19 @@ async def run_video(
     job = _Job(plan, opts, engines, log, out, work, step)
     t0 = time.perf_counter()
 
-    cues = job.source_cues()
+    together: list[Cue] | None = None
+    if job.can_overlap():
+        cues, together = await job.recognize_and_translate()
+    else:
+        cues = job.source_cues()
     release = getattr(engines, "release_transcriber", None)
-    if release:  # never hold Whisper and the translation model in memory at the same time
+    if release:  # recognition is over: free its memory before anything else loads
         release()
     if not cues:
         raise MediaError(f"{plan.video.name}: no dialogue found")
     src_lang = plan.source_lang or detect_lang(" ".join(c.text for c in cues[:60]))
     log(_("  {n} lines, source language: {lang}").format(n=len(cues), lang=src_lang.value))
-    translated = await job.translate(cues, src_lang)
+    translated = together if together is not None else await job.translate(cues, src_lang)
 
     outputs: dict[str, Path] = {}
     if "text" in opts.to:

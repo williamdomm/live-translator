@@ -106,12 +106,29 @@ appear; stop with Ctrl+C:
 5. Uninstall from **Settings → Apps** and check that the install folder is removed. Models and settings stay in
    the user's data folders by design.
 
+## 5a. Measure the hardware sizing on this laptop
+
+The app sizes itself to the machine: on a 940MX with 12 GB RAM it translates two scenes at once and
+translates each scene while the rest of the film is still being recognized (recognition on the processor,
+translation on the graphics card). This has not been measured on a 940MX yet. Use a film or clip of at
+least 10 minutes with dialogue in English or Chinese:
+
+```powershell
+uv run livetrans profiles | Select-Object -First 3      # what was detected, e.g. "NVIDIA GeForce 940MX, 12 GB RAM, 2.0 GB graphics memory"
+uv run livetrans batch D:\clip.mkv --out D:\sized --no-mux                          # sized to the machine
+uv run livetrans batch D:\clip.mkv --out D:\preset --no-mux --profile win-940mx     # base profile: one stage at a time, one scene
+```
+
+Report the "done in" time of both runs, and watch **Task Manager → Performance** during the first one:
+memory in use, and whether the processor and the GPU are both busy. If the first run is slower, or memory
+runs out, report that; the fix is in `fit_to` in `src/livetrans/config/profiles.py`.
+
 ## 6. Report and commit
 
 Report:
 
 - the installer size, and the size of `build\pyinstaller\livetrans`;
-- the result of every check in steps 4 and 5, including the time of the batch run;
+- the result of every check in steps 4, 5 and 5a, including the time of every batch run;
 - every change made to make the build work, and why.
 
 Commit fixes to the packaging code (`packaging/`, `src/`, `pyproject.toml`, `uv.lock`) following
