@@ -19,7 +19,7 @@ from typing import IO, Self
 import httpx
 from tenacity import Retrying, retry_if_exception_type, stop_after_delay, wait_fixed
 
-from livetrans.config.runtime import bundled_tool
+from livetrans.config.runtime import bundled_tool, no_window_flags
 from livetrans.config.settings import Settings, get_settings
 from livetrans.errors import ToolMissingError
 
@@ -132,7 +132,10 @@ class LlamaServer:
         t0 = time.perf_counter()
         log.info("starting llama-server: %s", " ".join(self._cmd[1:3]))
         self._proc = subprocess.Popen(
-            self._cmd, stdout=self._log_file or subprocess.DEVNULL, stderr=subprocess.STDOUT
+            self._cmd,
+            stdout=self._log_file or subprocess.DEVNULL,
+            stderr=subprocess.STDOUT,
+            creationflags=no_window_flags(),  # no console window under the windowed desktop app
         )
         try:
             for attempt in Retrying(

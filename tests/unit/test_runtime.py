@@ -48,6 +48,33 @@ def test_best_quality_on_a_small_gpu_lets_llama_cpp_split_the_model(tmp_path, mo
     assert seen["/models/hymt3-1.8b-q4.gguf"]["n_gpu_layers"] == 99  # fits: everything on the GPU
 
 
+def test_child_programs_open_no_console_window_under_the_desktop_app():
+    """The windowed Windows build has no console: a child console program (ffmpeg, llama-server) started
+    without CREATE_NO_WINDOW gets a console window of its own, and closing it kills the run (0xC000013A).
+    Only the terminal commands (cli, bench) may leave it out: they always run in a console."""
+    import ast
+    from pathlib import Path
+
+    src = Path(runtime.__file__).resolve().parents[1]
+    calls = {"run", "Popen", "check_output", "call"}
+    missing = []
+    for path in src.rglob("*.py"):
+        rel = path.relative_to(src).as_posix()
+        if rel.startswith(("cli/", "application/bench/")):
+            continue
+        for node in ast.walk(ast.parse(path.read_text(encoding="utf-8"))):
+            if (
+                isinstance(node, ast.Call)
+                and isinstance(node.func, ast.Attribute)
+                and node.func.attr in calls
+                and isinstance(node.func.value, ast.Name)
+                and node.func.value.id == "subprocess"
+                and not any(k.arg == "creationflags" for k in node.keywords)
+            ):
+                missing.append(f"{rel}:{node.lineno}")
+    assert missing == []
+
+
 def test_measured_speeds_are_remembered_per_machine_and_model():
     from livetrans.application.batch import speeds
     from livetrans.config.profiles import PROFILES, Quality, with_quality

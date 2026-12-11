@@ -13,6 +13,7 @@ from pathlib import Path
 
 import numpy as np
 
+from livetrans.config.runtime import no_window_flags
 from livetrans.domain.ports import FloatArray
 from livetrans.errors import MediaError, ToolMissingError
 
@@ -43,6 +44,9 @@ def _run(args: list[str]) -> None:
         encoding="utf-8",
         errors="replace",
         check=False,
+        # the windowed desktop app has no console: without this Windows opens one for ffmpeg, and closing
+        # it kills the run (exit code 0xC000013A)
+        creationflags=no_window_flags(),
     )
     if proc.returncode != 0:
         tail = "\n".join(proc.stderr.strip().splitlines()[-8:])
@@ -138,6 +142,7 @@ def time_stretch(samples: FloatArray, sample_rate: int, factor: float) -> FloatA
         input=np.asarray(samples, dtype=np.float32).tobytes(),
         capture_output=True,
         check=False,
+        creationflags=no_window_flags(),
     )
     if proc.returncode != 0:
         raise MediaError(proc.stderr.decode(errors="replace")[-300:])
