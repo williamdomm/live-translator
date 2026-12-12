@@ -15,7 +15,8 @@ binaries = []
 hiddenimports = collect_submodules("livetrans")  # adapters are imported lazily, by name
 
 # Libraries that load data files or native code at runtime, which import analysis cannot see.
-packages = ["vieneu", "sea_g2p", "pysilero_vad", "imageio_ffmpeg", "transformers", "tokenizers"]
+packages = ["vieneu", "sea_g2p", "pysilero_vad", "imageio_ffmpeg", "transformers", "tokenizers", "scenedetect"]
+packages += ["kernels"]  # imported by transformers; reads kernels/_internals/python_depends.json at import
 if sys.platform == "darwin":
     packages += ["mlx", "mlx_whisper", "ocrmac"]
 else:

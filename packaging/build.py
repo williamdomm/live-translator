@@ -32,8 +32,9 @@ LLAMA_ASSETS = {
     "win32": f"llama-{LLAMA_CPP_BUILD}-bin-win-vulkan-x64.zip",  # any GPU, no CUDA install needed
 }
 EXTRAS = {
-    "darwin": ["batch", "live", "live-macos", "stt-mlx", "stt-cohere", "ocr-macos", "tts"],
-    "win32": ["batch", "live", "live-windows", "stt-cpu", "stt-cohere", "ocr-onnx", "tts"],
+    # "scenes": the batch page offers "Detect scene cuts", which imports scenedetect
+    "darwin": ["batch", "scenes", "live", "live-macos", "stt-mlx", "stt-cohere", "ocr-macos", "tts"],
+    "win32": ["batch", "scenes", "live", "live-windows", "stt-cpu", "stt-cohere", "ocr-onnx", "tts"],
 }
 
 
