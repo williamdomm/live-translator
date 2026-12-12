@@ -162,7 +162,9 @@ def fit_to(profile: Profile, hw: Hardware) -> Profile:
         elif vram >= 4:
             update |= {"mt_slots": 3, "context_lines": (8, 16), "est_mt_s_per_line": 1.5}
         else:
-            update |= {"mt_slots": 2}
+            # each slot holds its own context: on the 2 GB 940MX the 1.8B model with two 4096-token
+            # contexts ran out of graphics memory (Vulkan ErrorOutOfDeviceMemory), one context fits
+            update |= {"mt_slots": 2 if vram >= 3 else 1}
         if vram:
             update["gpu_memory_mb"] = round(vram * 1024)
         # side by side only when translation stays on the graphics card: a model split onto the processor

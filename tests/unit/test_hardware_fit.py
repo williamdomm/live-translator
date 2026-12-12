@@ -11,7 +11,9 @@ def test_reference_machines_keep_their_models():
     m1 = fit_to(MAC, Hardware("mac", 16.0, "Apple M1"))
     assert (m1.mt, m1.memory_llm, m1.mt_slots, m1.overlap_stages) == ("hymt3-7b-q4", "qwen3-4b-q4", 2, False)
     mx = fit_to(WIN, Hardware("windows", 12.0, "NVIDIA GeForce 940MX", 2.0))
-    assert (mx.mt, mx.gpu_memory_mb, mx.mt_slots, mx.overlap_stages) == ("hymt3-1.8b-q4", 2048, 2, True)
+    # two contexts ran the 2 GB card out of memory: one scene at a time there, two from 3 GB
+    assert (mx.mt, mx.gpu_memory_mb, mx.mt_slots, mx.overlap_stages) == ("hymt3-1.8b-q4", 2048, 1, True)
+    assert fit_to(WIN, Hardware("windows", 16.0, "NVIDIA GeForce GTX 1060 3GB", 3.0)).mt_slots == 2
     assert mx.context_lines == WIN.context_lines
     # Windows reports a little less than the installed 12 GB; the 940MX laptop measured 11.89
     reported = fit_to(WIN, Hardware("windows", 11.89, "NVIDIA GeForce 940MX", 2.0))

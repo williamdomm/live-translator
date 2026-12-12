@@ -30,7 +30,8 @@ note what you changed and why, and continue.
   - the Qt desktop app (default interface): look, fonts, icons, drag and drop, file dialogs, scaling;
   - the windowed executable `livetrans-app.exe` (no console) beside the console `livetrans.exe`;
   - hardware detection (`nvidia-smi`, else `Win32_VideoController`) and the sizing built on it;
-  - translating two scenes at once on the 940MX, and recognition running beside translation;
+  - recognition running beside translation on the 940MX (two scenes at once does not fit its 2 GB: measured
+    Vulkan `ErrorOutOfDeviceMemory`, so cards under 3 GB translate one scene at a time);
   - the app icon in the installer, Start menu, taskbar and window.
 - **Rules for this repository**: English in code, comments, docs and commit messages; no `Co-Authored-By` or
   other AI attribution lines in commits; never push tags, publish releases or upload installers unless the
@@ -86,7 +87,7 @@ uv run livetrans profiles | Select-Object -First 30
 ```
 
 The first line should read like `This machine: NVIDIA GeForce 940MX, 12 GB RAM, 2.0 GB graphics memory`. In
-the profile below it, check: `"name": "win-940mx"`, `"mt": "hymt3-1.8b-q4"`, `"mt_slots": 2`,
+the profile below it, check: `"name": "win-940mx"`, `"mt": "hymt3-1.8b-q4"`, `"mt_slots": 1`,
 `"overlap_stages": true`, `"gpu_memory_mb": 2048`. If the card or its memory is missing, see
 [Troubleshooting](#troubleshooting) (hardware detection).
 
@@ -151,7 +152,7 @@ checklist and note every item that is wrong, with a screenshot when it is visual
 **Settings**
 
 - [ ] App language → Tiếng Việt rebuilds the window in Vietnamese at once (and back to English).
-- [ ] "This computer" shows the card, the translation model, 2 scenes at once, and "side by side".
+- [ ] "This computer" shows the card, the translation model, 1 scene at a time, and "side by side".
 - [ ] "Open models folder" and "Open logs folder" open Explorer.
 
 ## 6. Batch and live runs
@@ -181,8 +182,8 @@ $ffmpeg = (uv run python -c "import imageio_ffmpeg as m; print(m.get_ffmpeg_exe(
 
 ## 7. Measure the hardware sizing
 
-The sized profile translates two scenes at once and translates each scene while the rest of the film is
-still being recognized. It has not been measured on a 940MX. Use one film or clip of at least 10 minutes in
+The sized profile translates each scene while the rest of the film is still being recognized (on a 2 GB
+card one scene at a time: two contexts do not fit). Its speed has not been measured on a 940MX. Use one film or clip of at least 10 minutes in
 English or Chinese, and close other heavy apps:
 
 ```powershell
@@ -190,7 +191,7 @@ uv run livetrans batch D:\test\long.mkv --out D:\test\sized --no-mux --force
 uv run livetrans batch D:\test\long.mkv --out D:\test\preset --no-mux --force --profile win-940mx
 ```
 
-The first run uses the sizing (two scenes, stages side by side); the second the base profile as written
+The first run uses the sizing (stages side by side); the second the base profile as written
 (one scene, one stage at a time). During the first run, keep **Task Manager → Performance** open and note:
 peak memory in use, whether the processor and the GPU are busy at the same time, and whether the machine
 swaps (disk activity on C: with memory near full).
@@ -199,9 +200,7 @@ Report both "done in" times. Decide from the numbers:
 
 - sized run faster and memory below ~11 GB → keep it;
 - sized run slower, or memory full → in `fit_to` (`src/livetrans/config/profiles.py`) turn off
-  `overlap_stages` for cards under 4 GB, and/or set `mt_slots` to 1; run the tests; repeat the measurement;
-- also compare `mt_slots` alone: temporarily set `overlap_stages` off and measure again, so the effect of
-  each change is known.
+  `overlap_stages` for cards under 4 GB; run the tests; repeat the measurement.
 
 ## 8. Build the installer
 
@@ -300,6 +299,7 @@ Commit fixes following [CONTRIBUTING.md](../CONTRIBUTING.md):
 | The app picks the 7B model on the 940MX | Detection reported 6 GB or more of graphics memory: check the first line of `livetrans profiles`; fix detection rather than the profile |
 | `llama-server.exe` exits at once or lists no devices | No Vulkan driver: update the GPU driver. To try a CUDA 12 build instead, set `LIVETRANS_LLAMA_SERVER` to its `llama-server.exe` (CUDA 13 builds do not support Maxwell cards such as the 940MX) |
 | Translation is very slow and the GPU is idle | llama-server fell back to the CPU: read `%LOCALAPPDATA%\livetrans\logs\llama-hymt3-1.8b-q4.log` for the Vulkan device line and the number of offloaded layers |
+| `llama-server exited with code 1`; its log shows `ErrorOutOfDeviceMemory` | The translation model and its contexts do not fit the graphics card: `mt_slots` (one context per slot) is too high for the card in `fit_to`; close other apps that use the GPU |
 | Memory full during a batch run | The sized profile holds recognition and translation together: measure as in step 7 and adjust `fit_to` |
 | Checkboxes, radio buttons or drop-down arrows are invisible | The PNG glyphs could not be written: check `%TEMP%\livetrans-ui\` holds `check-*.png` and `chevron-*.png` |
 | Blurry text or icons at 125 % / 150 % | Report it with a screenshot (Qt high-DPI scaling); do not change Windows compatibility settings |
