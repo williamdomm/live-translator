@@ -141,6 +141,11 @@ checklist and note every item that is wrong, with a screenshot when it is visual
 - [ ] Choosing English as the target disables Voice-over with a tooltip.
 - [ ] "In a folder I choose" → Choose… opens a folder dialog; the choice is remembered after a restart.
 - [ ] Ctrl+1, Ctrl+2, Ctrl+3 and Ctrl+, switch pages.
+- [ ] A video with a very long file name (rename a copy to 120+ characters): the Videos card keeps its
+      width; the name ends in "…"; hovering it shows the full name and its folder.
+- [ ] Add 8 or more videos, then open Details: the scroll bars float over the right edge (thin, no gutter);
+      the list, the cards and the page keep their width when a scroll bar appears. Mouse wheel, dragging the
+      bar and Page Up / Page Down scroll as usual.
 
 **Models**
 
