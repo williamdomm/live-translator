@@ -21,7 +21,7 @@ from livetrans.config.hardware import detect
 from livetrans.config.profiles import Profile
 from livetrans.gui.icons import icon
 from livetrans.gui.theme import status_color
-from livetrans.gui.widgets import Card, Page, button, label
+from livetrans.gui.widgets import Card, Page, button, label, overlay_scrolling
 from livetrans.i18n import _, ngettext
 
 
@@ -78,6 +78,7 @@ class ModelsPage(Page):
         self.body.addWidget(top)
 
         self.table = QTableWidget(0, 5)
+        overlay_scrolling(self.table)
         self.table.setHorizontalHeaderLabels(["", _("Model"), _("Used for"), _("Size"), _("Status")])
         header = self.table.horizontalHeader()
         header.setSectionResizeMode(1, QHeaderView.ResizeMode.Stretch)

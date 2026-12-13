@@ -190,3 +190,38 @@ def test_logo_and_every_icon_render(window):
     assert not icons.app_icon().isNull() and not icons.logo_pixmap(64).isNull()
     for name in [*icons._STROKE, *icons._FILLED]:
         assert not icons.icon(name, "accent", 18).pixmap(18, 18).isNull(), name
+
+
+def test_long_names_end_in_an_ellipsis_and_show_in_full_on_hover(window):
+    from livetrans.gui.widgets import ElidedLabel
+
+    name = "The.Extremely.Long.Movie.Title.Directors.Cut.Remastered.2026.1080p.BluRay.x264-GROUP.mkv"
+    label = ElidedLabel(name, "name")
+    label.resize(160, 20)
+    label.show()
+    QApplication.processEvents()
+    assert label.text().endswith("…") and len(label.text()) < len(name)
+    assert label.toolTip().startswith(name) and label.full_text() == name
+    assert label.sizeHint().width() < 400 or label.sizePolicy().horizontalPolicy().name == "Ignored"
+    label.resize(2000, 20)
+    QApplication.processEvents()
+    assert label.text() == name and label.toolTip() == ""  # fits: nothing hidden, no tooltip needed
+
+
+def test_overlay_scroll_bar_keeps_the_content_width(window):
+    from PySide6.QtWidgets import QPlainTextEdit
+
+    from livetrans.gui.widgets import overlay_scrolling
+
+    box = QPlainTextEdit()
+    overlay_scrolling(box)
+    box.resize(300, 120)
+    box.show()
+    QApplication.processEvents()
+    before = box.viewport().width()
+    box.setPlainText("\n".join(f"line {i}" for i in range(200)))
+    QApplication.processEvents()
+    bar = box.property("overlay")
+    assert bar.isVisible() and box.viewport().width() == before  # the bar floats, the text keeps its width
+    bar.setValue(bar.maximum())
+    assert box.verticalScrollBar().value() == box.verticalScrollBar().maximum()

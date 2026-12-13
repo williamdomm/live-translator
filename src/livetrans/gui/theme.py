@@ -260,8 +260,12 @@ def stylesheet(t: Tokens | None = None) -> str:
         background: {t.surface}; border: 1px solid {t.border}; border-radius: 12px; padding: 8px;
         font-family: {mono}; font-size: 12px;
     }}
-    QScrollBar:vertical {{ background: transparent; width: 10px; margin: 2px; }}
-    QScrollBar::handle:vertical {{ background: {t.border}; border-radius: 4px; min-height: 30px; }}
+    QScrollBar:vertical {{ background: transparent; width: 10px; margin: 0; border: none; }}
+    QScrollBar::handle:vertical {{
+        background: {t.border}; border-radius: 4px; min-height: 30px; margin: 0 2px;
+    }}
+    QScrollBar::handle:vertical:hover {{ background: {t.muted}; }}
+    QScrollBar::add-page, QScrollBar::sub-page {{ background: transparent; }}
     QScrollBar::add-line, QScrollBar::sub-line {{ height: 0; width: 0; }}
     QToolButton {{ background: transparent; border: none; color: {t.muted}; font-weight: 600; }}
     QMenu {{ background: {t.surface}; border: 1px solid {t.border}; border-radius: 8px; padding: 4px; }}

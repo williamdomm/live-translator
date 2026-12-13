@@ -33,6 +33,7 @@ from livetrans.gui.widgets import (
     choice_button,
     form_layout,
     label,
+    overlay_scrolling,
     pref_bool,
     restyle,
     set_icon,
@@ -68,6 +69,7 @@ class LivePage(Page):
             self.body.addWidget(self._permission_note())
         self.body.addWidget(self._run_card())
         self.log_view = QPlainTextEdit()
+        overlay_scrolling(self.log_view)
         self.log_view.setReadOnly(True)
         self.log_view.setMinimumHeight(160)
         self.body.addWidget(Collapsible(_("Details"), self.log_view))

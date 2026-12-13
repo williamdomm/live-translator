@@ -13,6 +13,7 @@ from PySide6.QtCore import QObject, QPoint, Qt, Signal
 from PySide6.QtGui import QAction, QKeySequence
 from PySide6.QtWidgets import (
     QAbstractItemView,
+    QAbstractScrollArea,
     QApplication,
     QButtonGroup,
     QCheckBox,
@@ -63,6 +64,7 @@ from livetrans.gui.widgets import (
     form_layout,
     label,
     open_path,
+    overlay_scrolling,
     pref_bool,
     restyle,
     set_icon,
@@ -166,11 +168,16 @@ class BatchPage(Page):
 
         middle = QHBoxLayout()
         middle.setSpacing(14)
-        middle.addWidget(self._queue_panel(), 3)
-        middle.addWidget(self._options_panel(), 2)
+        queue, options = self._queue_panel(), self._options_panel()
+        queue.setSizePolicy(
+            QSizePolicy.Policy.Ignored, QSizePolicy.Policy.Preferred
+        )  # never grows with names
+        middle.addWidget(queue, 3)
+        middle.addWidget(options, 2)
         self.body.addLayout(middle, 1)
         self.body.addWidget(self._run_bar())
         self.log_view = QPlainTextEdit()
+        overlay_scrolling(self.log_view)
         self.log_view.setReadOnly(True)
         self.log_view.setMinimumHeight(140)
         self.body.addWidget(Collapsible(_("Details"), self.log_view))
@@ -188,6 +195,9 @@ class BatchPage(Page):
         head.addWidget(self.clear_btn)
         card.layout_.addLayout(head)
         self.table = QTableWidget(0, COLUMNS)
+        self.table.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
+        self.table.setSizeAdjustPolicy(QAbstractScrollArea.SizeAdjustPolicy.AdjustIgnored)
+        overlay_scrolling(self.table)
         self.table.setHorizontalHeaderLabels([_("Video"), _("Progress")])
         header = self.table.horizontalHeader()
         header.setSectionResizeMode(0, QHeaderView.ResizeMode.Stretch)
@@ -513,8 +523,9 @@ class BatchPage(Page):
                 if plan
                 else []
             )
+            video.name.extra_tip = "\n".join([str(row.path.parent), *(plan.notes if plan else [])])
+            video.name.setText(row.path.name)
             video.meta.setText("  ·  ".join(facts))
-            video.setToolTip(str(row.path) + ("\n" + "\n".join(plan.notes) if plan and plan.notes else ""))
         if isinstance(progress, ProgressCell):
             progress.show_state(row.status, row.kind, row.fraction)
 

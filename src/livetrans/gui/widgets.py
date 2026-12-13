@@ -5,9 +5,10 @@ from __future__ import annotations
 from collections.abc import Callable
 from pathlib import Path
 
-from PySide6.QtCore import QSettings, QSize, Qt, QUrl, Signal
-from PySide6.QtGui import QDesktopServices, QDragEnterEvent, QDragLeaveEvent, QDropEvent
+from PySide6.QtCore import QEvent, QObject, QSettings, QSize, Qt, QUrl, Signal
+from PySide6.QtGui import QDesktopServices, QDragEnterEvent, QDragLeaveEvent, QDropEvent, QResizeEvent
 from PySide6.QtWidgets import (
+    QAbstractScrollArea,
     QFormLayout,
     QFrame,
     QHBoxLayout,
@@ -15,6 +16,7 @@ from PySide6.QtWidgets import (
     QProgressBar,
     QPushButton,
     QScrollArea,
+    QScrollBar,
     QSizePolicy,
     QToolButton,
     QVBoxLayout,
@@ -96,13 +98,61 @@ def open_path(path: Path) -> None:
     QDesktopServices.openUrl(QUrl.fromLocalFile(str(folder)))
 
 
+class OverlayScrollBar(QScrollBar):
+    """A vertical scroll bar drawn over the right edge of a scroll area instead of beside it, so the content
+    keeps its width when the bar appears (as on macOS). It mirrors the area's own (hidden) bar; the mouse
+    wheel and keyboard keep working through that bar."""
+
+    def __init__(self, area: QAbstractScrollArea) -> None:
+        super().__init__(Qt.Orientation.Vertical, area)
+        self.setObjectName("overlayScroll")
+        self.area = area
+        self.native = area.verticalScrollBar()
+        area.setVerticalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
+        self.native.rangeChanged.connect(self._sync)
+        self.native.valueChanged.connect(self.setValue)
+        self.valueChanged.connect(self.native.setValue)
+        area.installEventFilter(self)
+        area.viewport().installEventFilter(self)
+        self._sync()
+
+    def _sync(self, *_: object) -> None:
+        self.setRange(self.native.minimum(), self.native.maximum())
+        self.setPageStep(self.native.pageStep())
+        self.setSingleStep(self.native.singleStep())
+        self.setValue(self.native.value())
+        self.setVisible(self.native.maximum() > 0)
+        self._place()
+
+    def _place(self) -> None:
+        viewport = self.area.viewport().geometry()
+        width = 10
+        self.setGeometry(
+            viewport.right() - width - 1, viewport.top() + 2, width, max(viewport.height() - 4, 0)
+        )
+        self.raise_()
+
+    def eventFilter(self, watched: QObject, event: QEvent) -> bool:  # noqa: N802 - Qt override
+        if event.type() in (QEvent.Type.Resize, QEvent.Type.Show, QEvent.Type.LayoutRequest):
+            self._sync()
+        return False
+
+
+def overlay_scrolling(area: QAbstractScrollArea) -> QAbstractScrollArea:
+    """Give a scroll area an overlay scroll bar (see OverlayScrollBar); returns the area."""
+    area.setProperty("overlay", OverlayScrollBar(area))
+    return area
+
+
 class Page(QScrollArea):
-    """A page: title, one-line explanation, then its content; scrolls when the window is small."""
+    """A page: title, one-line explanation, then its content; scrolls when the window is small. The scroll
+    bar floats over the right margin, so the page never narrows when it appears."""
 
     def __init__(self, title: str, subtitle: str) -> None:
         super().__init__()
         self.setWidgetResizable(True)
         self.setFrameShape(QFrame.Shape.NoFrame)
+        overlay_scrolling(self)
         inner = QWidget()
         inner.setObjectName("page")
         self.body = QVBoxLayout(inner)
@@ -230,16 +280,50 @@ class DropZone(QFrame):
             event.acceptProposedAction()
 
 
+class ElidedLabel(QLabel):
+    """One line of text that never widens its container: what does not fit ends in "…", and the whole
+    text shows on hover."""
+
+    def __init__(self, text: str = "", role: str | None = None) -> None:
+        super().__init__()
+        if role:
+            self.setProperty("role", role)
+        self.setSizePolicy(QSizePolicy.Policy.Ignored, QSizePolicy.Policy.Preferred)
+        self.setMinimumWidth(1)
+        self._full = ""
+        self.extra_tip = ""  # added under the full text in the tooltip (e.g. the file's folder)
+        self.setText(text)
+
+    def setText(self, text: str) -> None:  # noqa: N802 - Qt naming
+        self._full = text
+        self._fit()
+
+    def full_text(self) -> str:
+        return self._full
+
+    def resizeEvent(self, event: QResizeEvent) -> None:  # noqa: N802 - Qt override
+        super().resizeEvent(event)
+        self._fit()
+
+    def _fit(self) -> None:
+        shown = self.fontMetrics().elidedText(self._full, Qt.TextElideMode.ElideRight, max(self.width(), 1))
+        super().setText(shown)
+        tip = self._full if shown != self._full else ""
+        self.setToolTip("\n".join(t for t in (tip, self.extra_tip) if t))
+
+
 class VideoCell(QWidget):
-    """A queue row's first column: the file name, and what is known about it below in a quieter tone."""
+    """A queue row's first column: the file name, and what is known about it below in a quieter tone.
+    Long names end in "…" instead of widening the list; hovering shows the whole name and its folder."""
 
     def __init__(self, name: str) -> None:
         super().__init__()
+        self.setSizePolicy(QSizePolicy.Policy.Ignored, QSizePolicy.Policy.Preferred)
         layout = QVBoxLayout(self)
         layout.setContentsMargins(12, 8, 8, 8)
         layout.setSpacing(2)
-        self.name = label(name, "name")
-        self.meta = label("", "muted")
+        self.name = ElidedLabel(name, "name")
+        self.meta = ElidedLabel("", "muted")
         layout.addWidget(self.name)
         layout.addWidget(self.meta)
 
