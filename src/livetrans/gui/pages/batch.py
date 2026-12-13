@@ -203,7 +203,7 @@ class BatchPage(Page):
         header.setSectionResizeMode(0, QHeaderView.ResizeMode.Stretch)
         header.setSectionResizeMode(1, QHeaderView.ResizeMode.Fixed)
         header.setDefaultAlignment(Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter)
-        self.table.setColumnWidth(1, 230)
+        self.table.setColumnWidth(1, 205)
         self.table.verticalHeader().hide()
         self.table.verticalHeader().setDefaultSectionSize(62)
         self.table.setShowGrid(False)

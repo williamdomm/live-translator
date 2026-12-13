@@ -18,19 +18,47 @@ The four live modes are {audio, screen} × {text, speech}. Each block is an adap
 ## Layers (ports and adapters)
 
 ```
+gui/            Qt desktop app (default interface): pages, widgets, theme tokens, icons; work in threads,
+                results back to the UI thread as Qt signals
+tui/            Textual terminal UI (`livetrans ui`)
 cli/            Typer: argument parsing and output only, no business logic
-tui/            Textual terminal UI (calls the application layer; runs live mode in a child process)
-application/    use cases: live (pipeline, VAD segmenter, OCR source, voice-over), batch (job, translation, dub), bench
-domain/         pure Python, no I/O: types, context, ports (Protocols), latency tracking
-adapters/       every library and OS API: llm, stt, tts, vad, capture, ocr, overlay, media, ducking
-config/         settings (LIVETRANS_* environment), model catalog, hardware profiles
+presentation/   wording shared by the interfaces (language names, styles, stage names, durations)
+application/    use cases, no UI and no OS code:
+                  batch: plan, runner (form check, run with events, cancel), recognition, translation in
+                  scenes on parallel llama.cpp slots, timing, voice-over, mux, model groups, measured speeds
+                  live: session, pipeline, VAD segmenter, OCR source, voice-over, child-process launcher
+                  models: what a profile needs, what is on disk, downloads
+                  bench: benchmarks
+domain/         pure Python, no I/O: types, context and sentence merging, speech timing, ports (Protocols),
+                progress and latency tracking
+adapters/       every library and OS API: llm, stt, tts, vad, capture, ocr, overlay, media, ducking, platform
+config/         settings (LIVETRANS_* environment, saved preferences), model catalog, hardware detection,
+                profiles (a base per platform, sized to the machine), runtime (packaged or source)
 i18n/           gettext catalogs for the app's own text (English / Vietnamese)
 testing/        model-free fakes for tests
 ```
 
-Dependency rule: `cli → application → domain ← adapters`. `domain` imports nothing beyond the standard library
-and numpy. Heavy and platform-specific libraries are imported lazily inside functions, so a machine only needs
-the extras its profile uses.
+Dependency rule: `gui/tui/cli → presentation, application → domain ← adapters`. `domain` imports nothing beyond
+the standard library and numpy. Platform checks live only in `adapters/`, `config/` and packaging. Heavy and
+platform-specific libraries are imported lazily inside functions, so a machine only needs the extras its
+profile uses.
+
+## Desktop app (`gui/`)
+
+| Part | Role |
+|---|---|
+| `app.py` | Main window: sidebar (logo, four pages, shortcuts), setup banner for missing models, page stack; a language change rebuilds the window |
+| `pages/batch.py` | Drop zone, queue (name and details elided to fit; per-video stage, percentage and bar), options, run bar with the overall bar and time left, Details log |
+| `pages/live.py` | Source choice, options, start/stop of the live child process and its output |
+| `pages/models.py` | What the machine needs, what is on disk, background downloads |
+| `pages/settings.py` | App language, results folder, what was chosen for this machine |
+| `widgets.py` | Page, card, banner, collapsible section, drop zone, elided labels, progress cell, overlay scroll bars |
+| `theme.py`, `icons.py` | Colour tokens for light and dark, Fusion style on every platform, serif titles; logo and line icons drawn from SVG in theme colours |
+
+Long work (planning a video, a run, downloads, reading the live process) runs in worker threads and reports
+through `application.batch.runner.BatchEvents` or small Qt bridges; Qt delivers the signals on the UI thread.
+A video's progress is split by stage (recognition, translation, voice-over); the overall progress weights the
+videos by estimated time.
 
 ## Context between lines (`domain/context.py`)
 
@@ -53,6 +81,7 @@ no inexpensive name detector, so every line with four or more Han characters is 
 
 | Concern | Library |
 |---|---|
+| Desktop app | PySide6 (Qt Widgets, Qt SVG) |
 | CLI, terminal UI, console output, logging | Typer, Textual, Rich |
 | Configuration and validation | pydantic, pydantic-settings, platformdirs |
 | UI translations | Babel (gettext) |
@@ -62,7 +91,7 @@ no inexpensive name detector, so every line with four or more Han characters is 
 | Subtitles | pysubs2 (SRT/ASS/VTT), charset-normalizer (encoding detection) |
 | Scene detection (batch) | PySceneDetect |
 | Voice activity detection | pysilero-vad (Silero, no PyTorch) |
-| Speech recognition | mlx-whisper (macOS), faster-whisper (Windows), transformers (Cohere Transcribe) |
+| Speech recognition | mlx-whisper (macOS), faster-whisper (Windows), transformers (Qwen3-ASR and its aligner, Cohere Transcribe) |
 | System audio capture | SoundCard (WASAPI loopback, Windows), ScreenCaptureKit through PyObjC (macOS) |
 | Resampling, audio files | soxr, soundfile |
 | Screen capture, subtitle change detection | mss, ImageHash |

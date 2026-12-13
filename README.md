@@ -9,7 +9,7 @@
 Japanese and Chinese, either live while a video plays or for whole video files, and produces subtitles and
 Vietnamese voice-over. Every model runs on your own machine: no cloud services, accounts or API keys.
 
-![Home screen](docs/images/tui-home.svg)
+![livetrans translating a queue of videos](docs/images/app-batch.png)
 
 ## Features
 
@@ -30,9 +30,9 @@ Vietnamese voice-over. Every model runs on your own machine: no cloud services, 
 - **Translation styles**: `natural`, `uncensored` (keeps profanity and emotional intensity) or `clean`
   (family-friendly). See [docs/style.md](docs/style.md).
 - **Resumable**: every step is cached, so an interrupted run continues where it stopped.
-- **Desktop app, terminal UI and CLI**: a desktop app (English or Vietnamese) with drag and drop for
-  everyday use, a Textual terminal interface, and a
-  scriptable command line with the same capabilities.
+- **Desktop app, terminal UI and CLI**: a desktop app for macOS and Windows (English or Vietnamese, light and
+  dark) with drag and drop and per-video progress, a Textual terminal interface, and a scriptable command
+  line, all built on the same application services.
 - **Sized to the machine**: the app reads the machine's memory and graphics memory and picks the models and
   how much work runs at once, from a Windows laptop with a 2 GB GeForce 940MX up to large Apple silicon or
   NVIDIA machines.
@@ -43,6 +43,33 @@ Vietnamese voice-over. Every model runs on your own machine: no cloud services, 
 | Batch | Video files or folders | `.srt`, voice-over track, `.mkv` with the new tracks |
 
 ## How it works
+
+### System overview
+
+```
+ ┌─────────────────────────── interfaces ───────────────────────────┐
+ │  desktop app (Qt)      terminal UI (Textual)      CLI (Typer)    │   collect choices, draw events
+ └───────────────┬──────────────────┬───────────────────┬───────────┘
+                 ▼                  ▼                   ▼
+ ┌─────────────────────────── application ──────────────────────────┐
+ │  batch runner · plan · recognize · translate · voice-over · mux  │   use cases, no UI and no OS code
+ │  live session · models · llama-server lifecycle · benchmarks     │
+ └───────────────┬───────────────────────────────────┬──────────────┘
+                 ▼                                   ▼
+ ┌──────────── domain ─────────────┐   ┌──────────── adapters ─────────────────────────────────┐
+ │ context, sentence merging,      │   │ llama.cpp · Whisper · Qwen3-ASR · Cohere · VieNeu ·   │
+ │ speech timing, progress, ports  │◄──│ Silero · ffmpeg · OCR · audio capture · overlay · OS  │
+ └─────────────────────────────────┘   └───────────────────────────────────────────────────────┘
+                 config: settings · model catalog · hardware detection · profiles sized to the machine
+```
+
+- **Ports and adapters.** The domain is pure Python behind typed ports; every library and OS API lives in an
+  adapter, imported only when used, so each machine installs only the extras its profile needs.
+- **One codebase, two platforms.** Platform differences stay in adapters, configuration and packaging; the
+  desktop app uses the same style on macOS and Windows.
+- **Interfaces are thin.** The desktop app, terminal UI and CLI only collect choices and show events. Checking
+  options, planning, running, stopping and model downloads live in the application layer, so every interface
+  behaves the same and is tested through the same services.
 
 ### Batch pipeline
 
@@ -55,9 +82,12 @@ video ─► best source: subtitle file ─► embedded text subtitles ─► au
                                                                    │
             cues cut at pauses, sentence ends, 7 s and two subtitle lines
                                                                    ▼
-   split sentences merged ─► translated with scene context ─► timed for reading ─► .srt
-                                         │
-                                         └─► Vietnamese voice-over, fitted to each line ─► .mkv
+   split sentences merged ─► split into scenes at long silences ─► scenes translated in parallel
+                                                                   │   (llama.cpp slots, scene context)
+                                                                   ▼
+                                          timed for reading ─► .srt (two balanced lines)
+                                                                   │
+                                                                   └─► Vietnamese voice-over ─► .mkv
 ```
 
 - **Speech first, then recognition.** The recognizer only hears detected speech, so it never invents
@@ -95,17 +125,23 @@ The app's own audio is excluded from capture, and the overlay is excluded from s
 is translated again. On faster machines, a draft translation appears while the line is still being
 spoken and is replaced by the final one.
 
-### Design
+### Desktop app
 
-- **Ports and adapters.** Pure domain logic (context, timing, progress) sits behind typed ports; every
-  library and OS API lives in an adapter, imported lazily, so each machine installs only what it uses.
-- **Layers.** `domain` (pure logic) ← `application` (use cases: batch runner, live session, models) ←
-  `adapters` (models, media, OS) and `config` (profiles, hardware, settings). The interfaces — `gui` (Qt),
-  `tui` (Textual) and `cli` (Typer) — only collect choices and draw events; shared wording lives in
-  `presentation`.
+```
+ window ─ sidebar (Translate videos · Live translation · Models · Settings) ─ pages
+   │
+   ├─ worker threads: plan each video as it is added · run the queue · download models · read live output
+   │        └─ events (message, progress, video started / finished) ─► Qt signals ─► UI thread
+   │
+   └─ live mode runs as a child process (it owns the overlay's event loop), started without a console
+```
+
+- **Responsive while working.** Planning, runs and downloads happen in background threads; results come back
+  as Qt signals, so the window never freezes.
+- **Progress that means something.** Each video's bar splits its work by stage (recognition, translation,
+  voice-over); the overall bar weights videos by their estimated time and gives one time-left estimate.
 - **Hardware profiles.** A base profile per platform, tuned on a reference machine, is sized to the machine
-  it runs on (memory, graphics memory); speeds measured on each machine refine later time estimates. One
-  codebase serves both platforms: platform differences live in adapters and packaging, not in forks.
+  it runs on (memory, graphics memory); speeds measured on each machine refine later time estimates.
 - **Measured, not assumed.** Latency, memory and subtitle accuracy have repeatable benchmarks
   (`livetrans bench`), and the numbers are in [docs/](docs).
 
@@ -131,7 +167,8 @@ How the base profile is sized to other machines:
 |---|---|---|---|
 | Mac, under 12 GB | Hy-MT3-1.8B, no glossary model | 1 | one after the other |
 | Mac, 16 GB / 24 GB / 48 GB and more | Hy-MT3-7B | 2 / 3 / 4 | one after the other (shared GPU) |
-| Windows, graphics memory under 4 GB | Hy-MT3-1.8B | 2 | side by side with 12 GB RAM or more |
+| Windows, graphics memory under 3 GB (GeForce 940MX) | Hy-MT3-1.8B | 1 | side by side with 12 GB RAM or more |
+| Windows, 3–4 GB | Hy-MT3-1.8B | 2 | side by side with 12 GB RAM or more |
 | Windows, 4–6 GB | Hy-MT3-1.8B, longer context | 3 | side by side with 12 GB RAM or more |
 | Windows, 6 GB / 10 GB and more | Hy-MT3-7B (+ glossary model from 10 GB) | 2 / 3 | side by side once the model fits on the card (about 7 GB) |
 
@@ -197,20 +234,43 @@ Recording permission for the terminal application.
 
 ### Desktop app
 
-Open the installed app, or run `uv run livetrans` from a source checkout.
+Open the installed app, or run `uv run livetrans` from a source checkout. On first launch a banner shows the
+models this computer still needs and their size; **Download all** fetches them once.
 
-- **Translate videos**: drop films or folders. Each one is checked right away (subtitles or audio, language,
-  estimated time), so the list shows what will happen before anything runs. Press **Start**; every video
-  has its own progress bar and stage, the run as a whole shows one bar weighted by each video's estimated
-  time, and **Open results** appears when it is done. Missing models are offered once,
-  with their size, when you start.
-- **Live translation**: choose the sound or on-screen subtitles, the language and the output, then Start.
-- **Models**: what this computer needs, what is already here, and one button for the rest.
-- **Settings**: app language, where results go, and what was chosen for this computer.
+**Translate videos** — drop films or folders, or use **Add videos…** / **Add a folder…**.
 
-Choices are remembered between sessions. `Ctrl+1`–`Ctrl+3` (`⌘` on macOS) switch pages.
+- Each video is checked as soon as it is added: length, source (subtitles or audio) and estimated time, so the
+  list shows what will happen before anything runs. Long file names end in "…"; hover to see the full name
+  and folder.
+- The few options that matter are always visible (translate into, subtitles and/or voice-over, where to save);
+  the rest are under **More options** (original language, style, quality, bilingual subtitles, `.mkv` copy,
+  scene detection, start over).
+- **Start** runs the queue. Every video shows its stage and percentage with its own bar; the bar below shows
+  the whole run, weighted by each video's estimated time, with the time left. **Stop** keeps finished work, and
+  **Start** continues where it stopped. **Open results** appears when the run is done.
+- Models that are missing for this run are offered once, with names, sizes and free disk space, when you
+  press Start.
 
-![Translate videos](docs/images/app-batch.png)
+**Live translation** — choose the sound or on-screen subtitles, the language and the output (subtitles over
+the video, voice-over, or both), then **Start**. On macOS the page links to the permission it needs.
+
+**Models** — what this computer needs, what is already here, and one button for the rest; downloads run in
+the background. **Settings** — app language (applied at once), where results go, and what livetrans chose for
+this computer (translation model, scenes at once).
+
+| Light | Dark |
+|---|---|
+| ![Translate videos, light](docs/images/app-batch.png) | ![Translate videos, dark](docs/images/app-batch-dark.png) |
+| ![Live translation](docs/images/app-live.png) | ![Models](docs/images/app-models.png) |
+
+| Shortcut (`⌘` on macOS) | Action |
+|---|---|
+| `Ctrl+1` / `Ctrl+2` / `Ctrl+3` / `Ctrl+,` | Translate videos / Live translation / Models / Settings |
+| `Delete` or `Backspace` | Remove the selected videos from the list |
+| Double-click a finished video | Open its results folder |
+
+The app follows the system's light or dark mode and remembers your choices between sessions. Its look is
+described by a small set of colour tokens, a serif for titles, and line icons drawn for the app.
 
 ### Terminal UI
 
@@ -247,10 +307,10 @@ By default, results are written next to each video:
 | File | Contents |
 |---|---|
 | `movie.vi.srt` | Translated subtitles |
-| `movie.vi.mkv` | A copy of the video with the translated subtitle and voice-over tracks added. The video stream is copied without re-encoding, and the original audio and subtitle tracks are kept. Disable with `--no-mux`. |
+| `movie.vi.mkv` | A copy of the video with the translated subtitle and voice-over tracks added. The video stream is copied without re-encoding, and the original audio and subtitle tracks are kept. On by default on the command line (disable with `--no-mux`); in the desktop app under **More options**. |
 | `movie.livetrans/` | Intermediate results (transcript, translation, voice-over audio) used to resume interrupted runs. Safe to delete once a run has completed. |
 
-To write results elsewhere, set **Save to** on the batch screen, pass `--out <folder>`, or save a default with
+To write results elsewhere, choose **Save results → In a folder I choose** in the app, pass `--out <folder>`, or save a default with
 `livetrans config --batch-out <folder>` (`--batch-out ""` restores the default). Use `--force` to redo every
 step.
 
@@ -290,7 +350,7 @@ has not yet been measured on its target hardware; [docs/windows.md](docs/windows
 
 | Document | Contents |
 |---|---|
-| [Architecture](docs/architecture.md) | Layers, ports and adapters, context handling, libraries used |
+| [Architecture](docs/architecture.md) | Layers, the desktop app, ports and adapters, context handling, libraries used |
 | [Latency](docs/latency.md) | Measurements and the techniques used to keep latency low |
 | [Memory](docs/memory.md) | Memory measurements and optimizations |
 | [Batch recognition and timing](docs/batch-recognition.md) | How subtitles are timed, with measurements |
@@ -305,7 +365,8 @@ has not yet been measured on its target hardware; [docs/windows.md](docs/windows
 - [x] Batch mode on macOS and Windows: subtitles or audio to `.srt`, voice-over and `.mkv`, with resume
 - [x] Live mode: system audio (WASAPI on Windows, ScreenCaptureKit on macOS) or screen OCR, to overlay and voice-over
 - [x] Context handling: sentence merging, scene resets, forms of address, name glossary, scene summaries
-- [x] Terminal UI in English and Vietnamese
+- [x] Desktop app (macOS and Windows) and terminal UI, in English and Vietnamese
+- [x] Profiles sized to the machine; scenes translated in parallel
 - [x] Translation styles
 - [x] Benchmarks, and CI on macOS and Windows (ruff, mypy, pytest)
 - [ ] Measurements on the GeForce 940MX
