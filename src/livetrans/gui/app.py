@@ -126,6 +126,7 @@ class MainWindow(QMainWindow):
         self.stack.setCurrentIndex(index)
         if button := self.nav.button(index):
             button.setChecked(True)
+            self.setWindowTitle(f"{button.text()} — livetrans")  # shown by ⌘Tab / Alt+Tab and the Window menu
         if self.stack.currentWidget() is self.models:
             self.models.refresh()
 

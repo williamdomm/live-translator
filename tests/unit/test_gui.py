@@ -46,6 +46,9 @@ def test_window_has_the_four_places_and_shortcut_pages(window):
         assert window.nav.button(i).isChecked()
     window.show_page(99)  # an unknown saved page falls back to the first
     assert window.stack.currentIndex() == 0
+    assert window.windowTitle() == "Translate videos — livetrans"
+    window.show_page(2)
+    assert window.windowTitle() == "Models — livetrans"
 
 
 def test_batch_page_lists_dropped_videos_and_plans_them(window, tmp_path, monkeypatch):
