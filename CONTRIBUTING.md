@@ -55,8 +55,11 @@ extras into `build/venv` (the development environment is left untouched), freeze
 `dist/livetrans-<version>-macos-arm64.dmg` or `dist/livetrans-<version>-windows-x64-setup.exe`. For Windows,
 follow [docs/build-windows.md](docs/build-windows.md), which also covers verification.
 
-The **Package** workflow builds both installers on GitHub Actions. Run it from the Actions tab, or push a
-version tag (`v*`) to attach the installers to a draft release for review before publishing.
+The **Package** workflow builds both installers on GitHub Actions. It runs only by hand (Actions tab →
+Package → Run workflow) and keeps the installers as workflow artifacts. Releases are made by hand: create a
+draft release, upload installers that were checked on the target machine, then publish it. Publishing creates
+the version tag, which does not start any build. To add the workflow's installers to an existing release,
+run it with that release's tag; files already on the release are left unchanged.
 
 Code that starts the app again (live mode runs in a child process) must use
 `livetrans.config.runtime.self_command()`, since a packaged build has no `python -m livetrans`.

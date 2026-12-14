@@ -1,11 +1,16 @@
 name: Package
 
-# Builds the installers. Run by hand from the Actions tab, or by pushing a version tag (v*), which also
-# attaches the installers to a draft GitHub release for review before publishing.
+# Builds the installers, by hand only (Actions tab → Package → Run workflow). The installers are kept as
+# workflow artifacts. Releases are made by hand: a version tag does not start this workflow, so publishing a
+# release never rebuilds, replaces or re-drafts what was uploaded to it. To also add the installers to an
+# existing release, give its tag; files the release already has are left as they are.
 on:
   workflow_dispatch:
-  push:
-    tags: ["v*"]
+    inputs:
+      release_tag:
+        description: "Also upload to this existing release (e.g. v0.2.0); leave empty for artifacts only"
+        required: false
+        default: ""
 
 permissions:
   contents: write
@@ -46,9 +51,19 @@ jobs:
           name: livetrans-${{ runner.os }}
           path: ${{ matrix.artifact }}
           if-no-files-found: error
-      - name: Attach to draft release
-        if: startsWith(github.ref, 'refs/tags/v')
-        uses: softprops/action-gh-release@v2
-        with:
-          draft: true
-          files: ${{ matrix.artifact }}
+      - name: Upload to the release
+        if: inputs.release_tag != ''
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ inputs.release_tag }}
+        run: |
+          # never --clobber: an installer already on the release (e.g. one checked by hand) is kept
+          for file in ${{ matrix.artifact }}; do
+            name=$(basename "$file")
+            if gh release view "$TAG" --json assets --jq '.assets[].name' | grep -qx "$name"; then
+              echo "$name is already on $TAG; left unchanged"
+            else
+              gh release upload "$TAG" "$file"
+            fi
+          done
