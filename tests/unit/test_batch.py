@@ -374,3 +374,14 @@ async def test_slots_translate_sections_at_once_in_film_order():
     assert sorted(mt.slots) == [0, 1, 2]
     again = await translate_cues(cues, Lang.EN, Lang.VI, FakeTranslator(), done=out[:4], slots=3)
     assert [c.translation for c in again] == [c.translation for c in out]  # resumed by line, not index
+
+
+def test_episodes_are_listed_in_natural_order(tmp_path):
+    for name in ("Show E10.mkv", "show e2.mkv", "Show E1.mkv", "Show E02b.mkv"):
+        (tmp_path / name).write_text("x", encoding="utf-8")
+    assert [v.name for v in find_videos([tmp_path])] == [
+        "Show E1.mkv",
+        "show e2.mkv",
+        "Show E02b.mkv",
+        "Show E10.mkv",
+    ]

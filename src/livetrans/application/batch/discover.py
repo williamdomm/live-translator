@@ -9,6 +9,13 @@ VIDEO_EXT = {".mkv", ".mp4", ".m4v", ".mov", ".avi", ".webm", ".wmv", ".flv", ".
 SUB_EXT = (".srt", ".ass", ".ssa", ".vtt")
 
 
+def natural_key(text: str) -> tuple[tuple[int, int | str], ...]:
+    """Sort key that orders numbers by value and ignores case: "Episode 2" before "Episode 10"."""
+    return tuple(
+        (0, int(part)) if part.isdigit() else (1, part.casefold()) for part in re.split(r"(\d+)", text)
+    )
+
+
 def find_videos(inputs: list[Path], recursive: bool = True) -> list[Path]:
     found: list[Path] = []
     for p in inputs:
@@ -21,7 +28,7 @@ def find_videos(inputs: list[Path], recursive: bool = True) -> list[Path]:
             raise SystemExit(f"Not found: {p}")
     found = [f for f in found if not is_livetrans_output(f)]
     seen, out = set(), []
-    for f in sorted(found, key=lambda x: (str(x.parent).lower(), x.name.lower())):
+    for f in sorted(found, key=lambda x: (natural_key(str(x.parent)), natural_key(x.name))):
         key = f.resolve()
         if key not in seen:
             seen.add(key)
