@@ -11,7 +11,8 @@ Claude Code running on the Windows machine, can follow it from start to finish a
 3. A batch run and a live run work on this machine (step 6).
 4. The hardware sizing is measured on this laptop (step 7).
 5. The installer builds, installs, and runs without a console window (steps 8–9).
-6. Fixes are committed, and a report is written (step 10).
+6. Fixes are committed, and a report is written (step 10); the installer goes on the release only when the
+   owner asks (step 11).
 
 Work through the steps in order. When a step fails, fix the cause (see [Troubleshooting](#troubleshooting)),
 note what you changed and why, and continue.
@@ -293,6 +294,28 @@ Commit fixes following [CONTRIBUTING.md](../CONTRIBUTING.md):
 - never commit `build\` or `dist\` (both ignored);
 - push commits to `main` when the owner asked for it; never tag, publish a release or upload the installer
   without the owner's explicit request.
+
+## 11. Attach the installer to the release (only when the owner asks)
+
+Release [v0.2.0](https://github.com/williamdomm/live-translator/releases/tag/v0.2.0) is published with the
+macOS `.dmg`; the Windows installer is added to the same release once steps 8–9 pass. Releases are made by
+hand: a tag does not start any build, and nothing on a release is replaced automatically.
+
+With the GitHub CLI (`winget install GitHub.cli`, then `gh auth login`):
+
+```powershell
+$setup = Get-ChildItem dist\livetrans-*-windows-x64-setup.exe | Select-Object -First 1
+Get-FileHash $setup.FullName -Algorithm SHA256          # add this to the release notes
+gh release upload v0.2.0 $setup.FullName --repo williamdomm/live-translator
+```
+
+`gh release upload` refuses a file name the release already has; do not add `--clobber` unless the owner asks
+to replace it. Then edit the release notes: move "Windows" from "Not attached yet" to the list of files, with
+the size and SHA-256.
+
+Without a local build, the **Package** workflow can build the installer on GitHub (Actions → Package → Run
+workflow, `release_tag` = `v0.2.0`), but that build has not been checked on the laptop; prefer the one from
+steps 8–9.
 
 ## Troubleshooting
 
