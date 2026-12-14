@@ -4,15 +4,19 @@ from __future__ import annotations
 
 from pathlib import Path
 
-from PySide6.QtCore import Signal
+from PySide6.QtCore import QUrl, Signal
+from PySide6.QtGui import QDesktopServices
 from PySide6.QtWidgets import QComboBox, QFileDialog, QHBoxLayout
 
+from livetrans import __version__
 from livetrans.config.catalog import CANDIDATES
 from livetrans.config.hardware import detect
 from livetrans.config.profiles import Profile
 from livetrans.config.settings import get_settings, save_preferences
 from livetrans.gui.widgets import Card, Page, button, form_layout, label, open_path
 from livetrans.i18n import LANGUAGES, _
+
+RELEASES_URL = "https://github.com/williamdomm/live-translator/releases"
 
 
 class SettingsPage(Page):
@@ -82,6 +86,12 @@ class SettingsPage(Page):
         row.addStretch(1)
         folders.layout_.addLayout(row)
         self.body.addWidget(folders)
+        about = QHBoxLayout()
+        self.version = label(_("livetrans {version}").format(version=__version__), "hint")
+        about.addWidget(self.version)
+        about.addWidget(button(_("Releases"), "link", lambda: QDesktopServices.openUrl(QUrl(RELEASES_URL))))
+        about.addStretch(1)
+        self.body.addLayout(about)
         self.body.addStretch(1)
 
     def _language(self) -> None:

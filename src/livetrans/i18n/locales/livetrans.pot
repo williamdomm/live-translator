@@ -462,6 +462,9 @@ msgstr ""
 msgid "Refresh"
 msgstr ""
 
+msgid "Releases"
+msgstr ""
+
 msgid "Remove from the list"
 msgstr ""
 
@@ -758,6 +761,10 @@ msgstr ""
 msgid ""
 "livetrans runs AI models on this computer. Download the ones marked ★ "
 "once; they stay on disk and work offline."
+msgstr ""
+
+#, python-brace-format
+msgid "livetrans {version}"
 msgstr ""
 
 msgid ""

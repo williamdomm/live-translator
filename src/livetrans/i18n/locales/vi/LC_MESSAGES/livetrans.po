@@ -6,7 +6,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: livetrans 0.1\n"
 "Report-Msgid-Bugs-To: https://github.com/williamdomm/live-translator/issues\n"
-"POT-Creation-Date: 2026-12-11 18:59+0700\n"
+"POT-Creation-Date: 2026-12-14 22:07+0700\n"
 "PO-Revision-Date: 2026-12-09 14:20+0700\n"
 "Last-Translator: livetrans contributors\n"
 "Language: vi\n"
@@ -476,6 +476,9 @@ msgstr "Phù hợp nhất với máy này"
 msgid "Refresh"
 msgstr "Làm mới"
 
+msgid "Releases"
+msgstr "Các bản phát hành"
+
 msgid "Remove from the list"
 msgstr "Xoá khỏi danh sách"
 
@@ -771,6 +774,10 @@ msgid ""
 msgstr ""
 "livetrans chạy các model AI ngay trên máy. Tải một lần các model có ★; chúng được giữ trên đĩa và chạy "
 "không cần mạng."
+
+#, python-brace-format
+msgid "livetrans {version}"
+msgstr "livetrans {version}"
 
 msgid ""
 "macOS asks once for Screen & System Audio Recording permission. DRM-protected films usually capture as a "

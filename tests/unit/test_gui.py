@@ -225,3 +225,9 @@ def test_overlay_scroll_bar_keeps_the_content_width(window):
     assert bar.isVisible() and box.viewport().width() == before  # the bar floats, the text keeps its width
     bar.setValue(bar.maximum())
     assert box.verticalScrollBar().value() == box.verticalScrollBar().maximum()
+
+
+def test_settings_show_the_app_version(window):
+    from livetrans import __version__
+
+    assert window.settings.version.text().endswith(__version__)
