@@ -4,6 +4,7 @@
 ![Python 3.12+](https://img.shields.io/badge/python-3.12%2B-blue)
 ![Platforms](https://img.shields.io/badge/platform-macOS%20%7C%20Windows-lightgrey)
 [![License: Apache-2.0](https://img.shields.io/badge/license-Apache--2.0-green)](LICENSE)
+[![Release](https://img.shields.io/github/v/release/williamdomm/live-translator?include_prereleases)](https://github.com/williamdomm/live-translator/releases)
 
 **Offline movie translation for macOS and Windows.** livetrans translates films between Vietnamese, English,
 Japanese and Chinese, either live while a video plays or for whole video files, and produces subtitles and
@@ -181,11 +182,13 @@ their own licenses.
 ### Installers
 
 Download the installer for your platform from the
-[Releases](https://github.com/williamdomm/live-translator/releases) page:
+[Releases](https://github.com/williamdomm/live-translator/releases) page. The current build is
+[0.2.0](https://github.com/williamdomm/live-translator/releases/tag/v0.2.0) (pre-release, macOS); changes are
+listed in [CHANGELOG.md](CHANGELOG.md).
 
 | Platform | File | Requirements |
 |---|---|---|
-| macOS | `livetrans-<version>-macos-arm64.dmg` | Apple Silicon, macOS 13 or later |
+| macOS | `livetrans-<version>-macos-arm64.dmg` (about 460 MB) | Apple Silicon, macOS 13 or later |
 | Windows | `livetrans-<version>-windows-x64-setup.exe` | Windows 10/11, 64-bit; a GPU with Vulkan support is recommended |
 
 The installers include everything the app needs, including llama.cpp and ffmpeg. Model weights are not
@@ -197,6 +200,9 @@ The installers are not yet code-signed, so the operating system asks for confirm
 - **macOS**: drag livetrans to Applications, then right-click it and choose **Open**. Live mode also needs the
   Screen & System Audio Recording permission (System Settings → Privacy & Security); the app links there.
 - **Windows**: if SmartScreen appears, choose **More info → Run anyway**.
+
+Each release lists the SHA-256 of its files; to check a download: `shasum -a 256 <file>` on macOS,
+`Get-FileHash <file>` in PowerShell.
 
 ### From source
 
