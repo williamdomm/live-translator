@@ -231,3 +231,21 @@ def test_settings_show_the_app_version(window):
     from livetrans import __version__
 
     assert window.settings.version.text().endswith(__version__)
+
+
+def test_videos_dropped_anywhere_on_the_page_are_added(window, tmp_path, monkeypatch):
+    from PySide6.QtCore import QMimeData, QPointF, Qt, QUrl
+    from PySide6.QtGui import QDropEvent
+
+    import livetrans.gui.pages.batch as page_mod
+
+    monkeypatch.setattr(page_mod, "plan_all", lambda videos, opts, profile, events: [])
+    film = tmp_path / "dropped.mkv"
+    film.write_text("x", encoding="utf-8")
+    data = QMimeData()
+    data.setUrls([QUrl.fromLocalFile(str(film))])
+    event = QDropEvent(
+        QPointF(5, 5), Qt.DropAction.CopyAction, data, Qt.MouseButton.NoButton, Qt.KeyboardModifier.NoModifier
+    )
+    window.batch.dropEvent(event)
+    assert [r.path.name for r in window.batch.rows] == ["dropped.mkv"]

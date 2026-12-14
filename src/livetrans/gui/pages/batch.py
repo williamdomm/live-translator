@@ -10,7 +10,7 @@ from dataclasses import dataclass
 from pathlib import Path
 
 from PySide6.QtCore import QObject, QPoint, Qt, Signal
-from PySide6.QtGui import QAction, QKeySequence
+from PySide6.QtGui import QAction, QDragEnterEvent, QDragLeaveEvent, QDragMoveEvent, QDropEvent, QKeySequence
 from PySide6.QtWidgets import (
     QAbstractItemView,
     QAbstractScrollArea,
@@ -61,6 +61,7 @@ from livetrans.gui.widgets import (
     VideoCell,
     app_prefs,
     button,
+    dropped_paths,
     form_layout,
     label,
     open_path,
@@ -164,6 +165,7 @@ class BatchPage(Page):
 
         self.drop = DropZone(self._choose_files, self._choose_folder)
         self.drop.dropped.connect(self.add_paths)
+        self.setAcceptDrops(True)  # files dropped anywhere on the page are added, not only on the zone
         self.body.addWidget(self.drop)
 
         middle = QHBoxLayout()
@@ -183,6 +185,25 @@ class BatchPage(Page):
         self.body.addWidget(Collapsible(_("Details"), self.log_view))
         self._refresh_buttons()
         self._summary()
+
+    # ------------------------------------------------------------------ drops anywhere on the page
+    def dragEnterEvent(self, event: QDragEnterEvent) -> None:  # noqa: N802 - Qt override
+        if not self._running and dropped_paths(event):
+            event.acceptProposedAction()
+            self.drop.set_active(True)
+
+    def dragMoveEvent(self, event: QDragMoveEvent) -> None:  # noqa: N802 - Qt override
+        if not self._running and dropped_paths(event):
+            event.acceptProposedAction()
+
+    def dragLeaveEvent(self, event: QDragLeaveEvent) -> None:  # noqa: N802 - Qt override
+        self.drop.set_active(False)
+
+    def dropEvent(self, event: QDropEvent) -> None:  # noqa: N802 - Qt override
+        self.drop.set_active(False)
+        if not self._running and (paths := dropped_paths(event)):
+            event.acceptProposedAction()
+            self.add_paths(paths)
 
     # ------------------------------------------------------------------ layout
     def _queue_panel(self) -> QWidget:

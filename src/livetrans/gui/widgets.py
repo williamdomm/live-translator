@@ -260,24 +260,30 @@ class DropZone(QFrame):
             w.setVisible(not compact)
         self.setMinimumHeight(84 if compact else 170)
 
-    def _set_active(self, active: bool) -> None:
+    def set_active(self, active: bool) -> None:
+        """Highlight the zone while files are dragged over it, or over the page that owns it."""
         self.setProperty("active", "true" if active else "false")
         restyle(self)
 
     def dragEnterEvent(self, event: QDragEnterEvent) -> None:  # noqa: N802 - Qt override
-        if event.mimeData().hasUrls():
+        if dropped_paths(event):
             event.acceptProposedAction()
-            self._set_active(True)
+            self.set_active(True)
 
     def dragLeaveEvent(self, event: QDragLeaveEvent) -> None:  # noqa: N802 - Qt override
-        self._set_active(False)
+        self.set_active(False)
 
     def dropEvent(self, event: QDropEvent) -> None:  # noqa: N802 - Qt override
-        self._set_active(False)
-        paths = [Path(u.toLocalFile()) for u in event.mimeData().urls() if u.isLocalFile()]
-        if paths:
+        self.set_active(False)
+        if paths := dropped_paths(event):
             self.dropped.emit(paths)
             event.acceptProposedAction()
+
+
+def dropped_paths(event: QDragEnterEvent | QDropEvent) -> list[Path]:
+    """Local files and folders carried by a drag (links and text are ignored)."""
+    data = event.mimeData()
+    return [Path(u.toLocalFile()) for u in data.urls() if u.isLocalFile()] if data.hasUrls() else []
 
 
 class ElidedLabel(QLabel):
