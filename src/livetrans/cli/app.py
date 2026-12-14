@@ -74,10 +74,22 @@ def _setup_logging(verbose: bool) -> None:
         logging.getLogger(noisy).setLevel(logging.WARNING)
 
 
+def _print_version(value: bool) -> None:
+    if value:
+        from livetrans import __version__
+
+        console.print(f"livetrans {__version__}")
+        raise typer.Exit
+
+
 @app.callback()
 def _setup(
     ctx: typer.Context,
     verbose: Annotated[bool, typer.Option("--verbose", "-v", help="Debug logging.")] = False,
+    version: Annotated[
+        bool,
+        typer.Option("--version", callback=_print_version, is_eager=True, help="Show the version and exit."),
+    ] = False,
 ) -> None:
     """Without a command, opens the desktop app (or the terminal UI where Qt is not installed)."""
     for stream in (sys.stdout, sys.stderr):  # Windows consoles default to a legacy code page

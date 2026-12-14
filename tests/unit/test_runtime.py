@@ -85,3 +85,14 @@ def test_measured_speeds_are_remembered_per_machine_and_model():
     speeds.record(win, "mt_s_per_line", 3.0)
     assert speeds.load(win)["mt_s_per_line"] == 4.0  # blended, so one odd film does not swing it
     assert speeds.load(with_quality(win, Quality.BEST))["mt_s_per_line"] == win.est_mt_s_per_line
+
+
+def test_version_option_prints_the_package_version():
+    from typer.testing import CliRunner
+
+    from livetrans import __version__
+    from livetrans.cli.app import app
+
+    result = CliRunner().invoke(app, ["--version"])
+    assert result.exit_code == 0 and result.output.strip() == f"livetrans {__version__}"
+    assert __version__ != "0.0.0"  # the installed package's metadata is found

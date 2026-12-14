@@ -4,13 +4,14 @@ import os
 import sys
 from pathlib import Path
 
-from PyInstaller.utils.hooks import collect_all, collect_data_files, collect_submodules
+from PyInstaller.utils.hooks import collect_all, collect_data_files, collect_submodules, copy_metadata
 
 ROOT = Path(SPECPATH).parent
 TOOLS = Path(os.environ["LIVETRANS_TOOLS_DIR"])  # llama.cpp binaries for this platform
 ICON = str(ROOT / "packaging" / "windows" / "livetrans.ico") if sys.platform == "win32" else None
 
 datas = collect_data_files("livetrans")  # UI stylesheets, translations, catalogs
+datas += copy_metadata("livetrans")  # the version shown by --version and in Settings
 binaries = []
 hiddenimports = collect_submodules("livetrans")  # adapters are imported lazily, by name
 
