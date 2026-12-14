@@ -108,6 +108,32 @@ def freeze(tools: Path) -> Path:
     return BUILD / "pyinstaller" / "livetrans"
 
 
+def check_qt_links(frozen: Path) -> None:
+    """Fail the build if a bundled Qt library or plugin links to a Qt framework that was left out (the spec
+    drops unused Qt parts on macOS; a wrong guess would only show when the app starts)."""
+    qt = next(frozen.rglob("PySide6"), None)
+    if qt is None:
+        return
+    present = {p.name.removesuffix(".framework") for p in (qt / "Qt" / "lib").glob("*.framework")}
+    missing: set[str] = set()
+    for binary in [
+        *qt.glob("*.so"),
+        *(qt / "Qt" / "plugins").rglob("*.dylib"),
+        *(qt / "Qt" / "lib").glob("*/Versions/A/Qt*"),
+    ]:
+        out = subprocess.run(["otool", "-L", str(binary)], capture_output=True, text=True, check=True).stdout
+        for line in out.splitlines()[1:]:
+            ref = line.strip().split(" ", 1)[0]
+            if (
+                ref.startswith("@rpath/Qt")
+                and (name := ref.removeprefix("@rpath/").split(".")[0].split("/")[0])
+                and name not in present
+            ):
+                missing.add(f"{binary.name} -> {name}")
+    if missing:
+        raise SystemExit("Qt libraries left out but still linked:\n  " + "\n  ".join(sorted(missing)))
+
+
 def macos_app(frozen: Path) -> Path:
     """A .app whose launcher opens the desktop app (the same executable also serves the command line).
 
@@ -137,7 +163,8 @@ def macos_dmg(app: Path) -> Path:
     DIST.mkdir(exist_ok=True)
     dmg = DIST / f"livetrans-{version()}-macos-{platform.machine()}.dmg"
     dmg.unlink(missing_ok=True)
-    run("hdiutil", "create", "-volname", "livetrans", "-srcfolder", staging, "-ov", "-format", "UDZO", dmg)
+    # ULMO (lzma): 444 MB instead of 678 MB with UDZO (zlib) for the same app; opens on macOS 10.15 and later
+    run("hdiutil", "create", "-volname", "livetrans", "-srcfolder", staging, "-ov", "-format", "ULMO", dmg)
     return dmg
 
 
@@ -165,6 +192,8 @@ def main() -> None:
         raise SystemExit(f"packaging is supported on macOS and Windows, not {sys.platform}")
     frozen = freeze(fetch_llama_cpp())
     shutil.rmtree(BUILD / "pyinstaller-work", ignore_errors=True)  # intermediate files, hundreds of MB
+    if sys.platform == "darwin":
+        check_qt_links(frozen)
     out = macos_dmg(macos_app(frozen)) if sys.platform == "darwin" else windows_installer(frozen)
     print(f"\nbuilt {out} ({out.stat().st_size / 1e6:.0f} MB)")
 

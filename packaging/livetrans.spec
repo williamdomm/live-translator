@@ -39,6 +39,19 @@ a = Analysis(
     excludes=["gradio", "tkinter", "matplotlib", "IPython", "pytest", "mypy", "ruff"],
     noarchive=False,
 )
+# Qt parts the app never uses, pulled in by plugins: the virtual keyboard (QML, Quick), the PDF image format,
+# network information, TLS and TUIO touch input (Network). About 20 MB on macOS. QtDBus stays: QtGui links it on macOS.
+# build.py checks that every Qt library the kept parts link to is still there. Windows keeps them until checked.
+if sys.platform == "darwin":
+    import re
+
+    _UNUSED_QT = re.compile(
+        r"(Qt6?(Qml|Quick|Pdf|VirtualKeyboard|Network|OpenGL)"
+        r"|plugins/(networkinformation|tls|platforminputcontexts|generic)/|imageformats/libqpdf)"
+    )
+    a.binaries = [b for b in a.binaries if not _UNUSED_QT.search(b[0].replace("\\", "/"))]
+    a.datas = [d for d in a.datas if not _UNUSED_QT.search(d[0].replace("\\", "/"))]
+
 pyz = PYZ(a.pure)
 exe = EXE(
     pyz,
