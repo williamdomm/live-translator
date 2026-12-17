@@ -337,13 +337,16 @@ class BatchPage(Page):
         self.quality.addItem(_("Fast (Hy-MT3-1.8B)"), Quality.FAST.value)
         self.quality.addItem(_("Best (Hy-MT3-7B)"), Quality.BEST.value)
         self.quality.setToolTip(_("Best is much slower on a graphics card with 2 GB of memory."))
+        self._select(self.quality, str(self.prefs.value("batch/quality", "auto")))
         self.quality.currentIndexChanged.connect(self._options_changed)
         more_form.addRow(_("Quality"), self.quality)
         self.bilingual = QCheckBox(_("Show the original line under each subtitle"))
         self.scenes = QCheckBox(_("Detect scene cuts (slower, better context)"))
         self.mux = QCheckBox(_("Also make a video file (.mkv) with the new tracks"))
-        self.mux.setChecked(pref_bool(self.prefs, "batch/mkv", False))
-        self.mux.toggled.connect(lambda on: self.prefs.setValue("batch/mkv", on))
+        # remembered between sessions; "Start over" is not, so a later run never redoes work by surprise
+        for box, key in ((self.bilingual, "bilingual"), (self.scenes, "scenes"), (self.mux, "mkv")):
+            box.setChecked(pref_bool(self.prefs, f"batch/{key}", False))
+            box.toggled.connect(lambda on, key=key: self.prefs.setValue(f"batch/{key}", on))
         self.force = QCheckBox(_("Start over (ignore earlier results)"))
         self.force.toggled.connect(self._options_changed)
         for box in (self.bilingual, self.mux, self.scenes, self.force):
@@ -504,6 +507,7 @@ class BatchPage(Page):
         self.prefs.setValue("batch/target", self.target.currentData())
         self.prefs.setValue("batch/subtitles", self.out_text.isChecked())
         self.prefs.setValue("batch/voice_over", self.out_speech.isChecked())
+        self.prefs.setValue("batch/quality", self.quality.currentData())
         self._replan()
 
     def _options(self) -> BatchOptions | None:

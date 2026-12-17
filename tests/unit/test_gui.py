@@ -295,3 +295,17 @@ def test_live_page_remembers_show_original_line(window, monkeypatch):
     window.live.show_source.setChecked(True)
     window.live.start_btn.click()
     assert live_mod.LivePage().show_source.isChecked()  # a new page (next launch) starts ticked
+
+
+def test_more_options_are_remembered_except_start_over(window):
+    from livetrans.gui.pages.batch import BatchPage
+
+    batch = window.batch
+    batch.bilingual.setChecked(True)
+    batch.scenes.setChecked(True)
+    batch.force.setChecked(True)
+    batch.quality.setCurrentIndex(batch.quality.findData("fast"))
+    again = BatchPage(PROFILES["mac-m1"])  # the next launch
+    assert again.bilingual.isChecked() and again.scenes.isChecked()
+    assert again.quality.currentData() == "fast"
+    assert not again.force.isChecked()
