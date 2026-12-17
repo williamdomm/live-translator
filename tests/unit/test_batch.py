@@ -385,3 +385,12 @@ def test_episodes_are_listed_in_natural_order(tmp_path):
         "Show E02b.mkv",
         "Show E10.mkv",
     ]
+
+
+def test_missing_paths_stop_the_command_line_but_not_the_app(tmp_path):
+    film = tmp_path / "film.mkv"
+    film.write_text("x", encoding="utf-8")
+    gone = tmp_path / "renamed while dragging.mkv"
+    with pytest.raises(SystemExit):
+        find_videos([film, gone])
+    assert find_videos([film, gone], strict=False) == [film]

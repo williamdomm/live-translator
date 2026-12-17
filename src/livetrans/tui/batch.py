@@ -253,7 +253,7 @@ class BatchScreen(Screen[None]):
 
     @on(Button.Pressed, "#add-dir")
     def _add_dir(self) -> None:
-        self._add(find_videos([self._current_dir]))
+        self._add(find_videos([self._current_dir], strict=False))
 
     @on(Button.Pressed, "#clear")
     def _clear(self) -> None:

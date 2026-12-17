@@ -375,7 +375,7 @@ class BatchPage(Page):
     def add_paths(self, paths: list[Path]) -> None:
         if self._running:
             return
-        videos = find_videos(paths)  # folders are searched; other files are ignored
+        videos = find_videos(paths, strict=False)  # folders are searched; other files are ignored
         new = [v for v in videos if v not in {r.path for r in self.rows}]
         if paths:
             self.prefs.setValue("batch/last_dir", str(paths[0] if paths[0].is_dir() else paths[0].parent))

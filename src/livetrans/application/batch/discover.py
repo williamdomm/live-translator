@@ -16,7 +16,10 @@ def natural_key(text: str) -> tuple[tuple[int, int | str], ...]:
     )
 
 
-def find_videos(inputs: list[Path], recursive: bool = True) -> list[Path]:
+def find_videos(inputs: list[Path], recursive: bool = True, *, strict: bool = True) -> list[Path]:
+    """Videos in the given files and folders, sorted naturally, without livetrans' own outputs. A path that
+    does not exist stops the command line (`strict`); the desktop app passes `strict=False` and skips it (a
+    file renamed or deleted while being dragged in)."""
     found: list[Path] = []
     for p in inputs:
         if p.is_dir():
@@ -24,7 +27,7 @@ def find_videos(inputs: list[Path], recursive: bool = True) -> list[Path]:
             found += [f for f in it if f.is_file() and f.suffix.lower() in VIDEO_EXT]
         elif p.is_file() and p.suffix.lower() in VIDEO_EXT:
             found.append(p)
-        elif not p.exists():
+        elif not p.exists() and strict:
             raise SystemExit(f"Not found: {p}")
     found = [f for f in found if not is_livetrans_output(f)]
     seen, out = set(), []
