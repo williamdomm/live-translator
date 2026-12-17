@@ -16,6 +16,7 @@ jobs:
       matrix:
         os: [macos-latest, windows-latest]
     runs-on: ${{ matrix.os }}
+    timeout-minutes: 30  # a hung test or install fails the job instead of holding a runner for hours
     env:
       QT_QPA_PLATFORM: offscreen
     steps:
@@ -27,8 +28,8 @@ jobs:
         run: uv sync --locked --extra batch --extra bench --extra live --extra ocr-onnx --extra stt-cohere
       - name: Lint
         run: |
-          uv run ruff check src tests
-          uv run ruff format --check src tests
+          uv run ruff check src tests packaging
+          uv run ruff format --check src tests packaging
       - name: Type-check
         run: uv run mypy
       - name: Test
