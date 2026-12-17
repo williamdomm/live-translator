@@ -126,6 +126,7 @@ class LivePage(Page):
             self.style_box.setCurrentIndex(i)
         form.addRow(_("Style"), self.style_box)
         self.show_source = QCheckBox(_("Also show the original line"))
+        self.show_source.setChecked(pref_bool(self.prefs, "live/show_source", False))
         form.addRow("", self.show_source)
         card.layout_.addLayout(form)
 
@@ -189,6 +190,7 @@ class LivePage(Page):
             ("live/target", self.target.currentData()),
             ("live/subtitles", self.out_text.isChecked()),
             ("live/voice_over", self.out_speech.isChecked()),
+            ("live/show_source", self.show_source.isChecked()),
         ):
             self.prefs.setValue(key, value)
         cmd = live_command(

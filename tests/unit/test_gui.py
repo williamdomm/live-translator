@@ -277,3 +277,21 @@ def test_ctrl_return_presses_start_only_when_it_can(window):
     run = next(s for s in window.batch.findChildren(QShortcut) if s.key() == QKeySequence("Ctrl+Return"))
     run.activated.emit()  # no videos yet: Start is disabled, nothing happens
     assert pressed == []
+
+
+def test_live_page_remembers_show_original_line(window, monkeypatch):
+    import livetrans.gui.pages.live as live_mod
+
+    class Ended:
+        stdout = iter([])
+
+        def poll(self):
+            return 0
+
+        def wait(self):
+            return 0
+
+    monkeypatch.setattr(live_mod.subprocess, "Popen", lambda cmd, **kw: Ended())
+    window.live.show_source.setChecked(True)
+    window.live.start_btn.click()
+    assert live_mod.LivePage().show_source.isChecked()  # a new page (next launch) starts ticked
