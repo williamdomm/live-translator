@@ -33,6 +33,7 @@ from livetrans.gui.widgets import (
     choice_button,
     form_layout,
     label,
+    log_panel,
     overlay_scrolling,
     pref_bool,
     restyle,
@@ -72,7 +73,7 @@ class LivePage(Page):
         overlay_scrolling(self.log_view)
         self.log_view.setReadOnly(True)
         self.log_view.setMinimumHeight(160)
-        self.body.addWidget(Collapsible(_("Details"), self.log_view))
+        self.body.addWidget(Collapsible(_("Details"), log_panel(self.log_view)))
         self.body.addStretch(1)
         self._target_changed()
         run = QShortcut(QKeySequence("Ctrl+Return"), self)  # ⌘↩ on macOS: Start, or Stop while running

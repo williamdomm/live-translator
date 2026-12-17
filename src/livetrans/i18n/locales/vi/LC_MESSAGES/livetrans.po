@@ -6,7 +6,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: livetrans 0.1\n"
 "Report-Msgid-Bugs-To: https://github.com/williamdomm/live-translator/issues\n"
-"POT-Creation-Date: 2026-12-14 22:07+0700\n"
+"POT-Creation-Date: 2026-12-17 20:41+0700\n"
 "PO-Revision-Date: 2026-12-09 14:20+0700\n"
 "Last-Translator: livetrans contributors\n"
 "Language: vi\n"
@@ -188,6 +188,12 @@ msgstr "Xoá danh sách"
 
 msgid "Click a video to add it, or paste a path and press Enter"
 msgstr "Bấm vào video để thêm, hoặc dán đường dẫn rồi Enter"
+
+msgid "Copied"
+msgstr "Đã sao chép"
+
+msgid "Copy"
+msgstr "Sao chép"
 
 #, python-brace-format
 msgid "Could not download {name}: {error}"

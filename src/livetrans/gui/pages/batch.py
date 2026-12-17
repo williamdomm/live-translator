@@ -72,6 +72,7 @@ from livetrans.gui.widgets import (
     dropped_paths,
     form_layout,
     label,
+    log_panel,
     open_path,
     overlay_scrolling,
     pref_bool,
@@ -194,7 +195,7 @@ class BatchPage(Page):
         overlay_scrolling(self.log_view)
         self.log_view.setReadOnly(True)
         self.log_view.setMinimumHeight(140)
-        self.body.addWidget(Collapsible(_("Details"), self.log_view))
+        self.body.addWidget(Collapsible(_("Details"), log_panel(self.log_view)))
         self._refresh_buttons()
         self._summary()
 

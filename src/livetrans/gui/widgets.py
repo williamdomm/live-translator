@@ -9,10 +9,12 @@ from PySide6.QtCore import QEvent, QObject, QSettings, QSize, Qt, QUrl, Signal
 from PySide6.QtGui import QDesktopServices, QDragEnterEvent, QDragLeaveEvent, QDropEvent, QResizeEvent
 from PySide6.QtWidgets import (
     QAbstractScrollArea,
+    QApplication,
     QFormLayout,
     QFrame,
     QHBoxLayout,
     QLabel,
+    QPlainTextEdit,
     QProgressBar,
     QPushButton,
     QScrollArea,
@@ -386,3 +388,25 @@ def choice_button(title: str, text: str, icon_name: str | None = None) -> QPushB
         texts.addWidget(w)
     row.addLayout(texts, 1)
     return card
+
+
+def log_panel(view: QPlainTextEdit) -> QWidget:
+    """A read-only log with a "Copy" link above it, for pasting into a bug report."""
+    panel = QWidget()
+    layout = QVBoxLayout(panel)
+    layout.setContentsMargins(0, 0, 0, 0)
+    layout.setSpacing(4)
+    row = QHBoxLayout()
+    row.addStretch(1)
+    copy = button(_("Copy"), "link")
+
+    def copy_log() -> None:
+        QApplication.clipboard().setText(view.toPlainText())
+        copy.setText(_("Copied"))
+
+    copy.clicked.connect(copy_log)
+    view.textChanged.connect(lambda: copy.setText(_("Copy")))
+    row.addWidget(copy)
+    layout.addLayout(row)
+    layout.addWidget(view)
+    return panel

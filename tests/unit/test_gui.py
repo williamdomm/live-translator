@@ -309,3 +309,12 @@ def test_more_options_are_remembered_except_start_over(window):
     assert again.bilingual.isChecked() and again.scenes.isChecked()
     assert again.quality.currentData() == "fast"
     assert not again.force.isChecked()
+
+
+def test_details_log_can_be_copied(window):
+    from PySide6.QtWidgets import QPushButton
+
+    window.batch.log_view.appendPlainText("── [1/1] film.mkv")
+    copy = next(b for b in window.batch.findChildren(QPushButton) if b.text() == "Copy")
+    copy.click()
+    assert QApplication.clipboard().text() == "── [1/1] film.mkv" and copy.text() == "Copied"

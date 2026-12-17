@@ -171,6 +171,12 @@ msgstr ""
 msgid "Click a video to add it, or paste a path and press Enter"
 msgstr ""
 
+msgid "Copied"
+msgstr ""
+
+msgid "Copy"
+msgstr ""
+
 #, python-brace-format
 msgid "Could not download {name}: {error}"
 msgstr ""
