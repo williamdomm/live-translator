@@ -8,6 +8,15 @@ based on [Keep a Changelog](https://keepachangelog.com/).
 ### Added
 
 - `livetrans --version`, and the version with a link to the releases in the desktop app's Settings.
+- Desktop app: drop files anywhere on Translate videos; `Ctrl/⌘+O` adds videos; `Ctrl/⌘+Return` starts and
+  stops; quality, bilingual subtitles, scene detection and "show the original line" are remembered; the
+  Details log has a Copy link; the window title shows the current page.
+- Episodes are listed in natural order (Episode 2 before Episode 10).
+- Issue templates; the Package workflow writes a SHA-256 file next to each installer.
+
+### Fixed
+
+- A file renamed or deleted while being dragged into the app no longer stops it.
 
 ## [0.2.0] — 2026-12-14
 

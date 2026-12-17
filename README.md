@@ -272,10 +272,15 @@ this computer (translation model, scenes at once).
 | Shortcut (`⌘` on macOS) | Action |
 |---|---|
 | `Ctrl+1` / `Ctrl+2` / `Ctrl+3` / `Ctrl+,` | Translate videos / Live translation / Models / Settings |
+| `Ctrl+O` | Add videos (Translate videos page) |
+| `Ctrl+Return` | Start, or Stop while running (Translate videos and Live pages) |
 | `Delete` or `Backspace` | Remove the selected videos from the list |
 | Double-click a finished video | Open its results folder |
 
-The app follows the system's light or dark mode and remembers your choices between sessions. Its look is
+Files can be dropped anywhere on the Translate videos page. Choices are remembered between sessions, except
+"Start over", and the Details log has a **Copy** link for bug reports.
+
+The app follows the system's light or dark mode. Its look is
 described by a small set of colour tokens, a serif for titles, and line icons drawn for the app.
 
 ### Terminal UI

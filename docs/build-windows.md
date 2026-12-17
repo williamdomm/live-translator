@@ -141,7 +141,8 @@ checklist and note every item that is wrong, with a screenshot when it is visual
 - [ ] Delete (key) removes the selected video; right-click shows the menu; "Clear list" empties the list.
 - [ ] Choosing English as the target disables Voice-over with a tooltip.
 - [ ] "In a folder I choose" → Choose… opens a folder dialog; the choice is remembered after a restart.
-- [ ] Ctrl+1, Ctrl+2, Ctrl+3 and Ctrl+, switch pages.
+- [ ] Ctrl+1, Ctrl+2, Ctrl+3 and Ctrl+, switch pages; Ctrl+O adds videos; Ctrl+Return starts and stops.
+- [ ] Files dropped anywhere on the page (not only on the drop zone) are added.
 - [ ] A video with a very long file name (rename a copy to 120+ characters): the Videos card keeps its
       width; the name ends in "…"; hovering it shows the full name and its folder.
 - [ ] Add 8 or more videos, then open Details: the scroll bars float over the right edge (thin, no gutter);
