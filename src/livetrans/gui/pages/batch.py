@@ -176,6 +176,8 @@ class BatchPage(Page):
         self.setAcceptDrops(True)  # files dropped anywhere on the page are added, not only on the zone
         add = QShortcut(QKeySequence(QKeySequence.StandardKey.Open), self)  # ⌘O / Ctrl+O, only on this page
         add.activated.connect(self._choose_files)
+        run = QShortcut(QKeySequence("Ctrl+Return"), self)  # ⌘↩ on macOS: Start, or Stop while running
+        run.activated.connect(self._press_start)
         self.body.addWidget(self.drop)
 
         middle = QHBoxLayout()
@@ -195,6 +197,10 @@ class BatchPage(Page):
         self.body.addWidget(Collapsible(_("Details"), self.log_view))
         self._refresh_buttons()
         self._summary()
+
+    def _press_start(self) -> None:
+        if self.start_btn.isEnabled():
+            self.start_btn.click()
 
     # ------------------------------------------------------------------ drops anywhere on the page
     def dragEnterEvent(self, event: QDragEnterEvent) -> None:  # noqa: N802 - Qt override

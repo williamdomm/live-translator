@@ -11,7 +11,7 @@ import sys
 import threading
 
 from PySide6.QtCore import QObject, QUrl, Signal
-from PySide6.QtGui import QDesktopServices
+from PySide6.QtGui import QDesktopServices, QKeySequence, QShortcut
 from PySide6.QtWidgets import (
     QButtonGroup,
     QCheckBox,
@@ -75,6 +75,8 @@ class LivePage(Page):
         self.body.addWidget(Collapsible(_("Details"), self.log_view))
         self.body.addStretch(1)
         self._target_changed()
+        run = QShortcut(QKeySequence("Ctrl+Return"), self)  # ⌘↩ on macOS: Start, or Stop while running
+        run.activated.connect(self.start_btn.click)
 
     def _source_choices(self) -> QHBoxLayout:
         choices = QHBoxLayout()

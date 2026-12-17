@@ -267,3 +267,13 @@ def test_open_shortcut_on_the_translate_page_opens_the_file_chooser(window, monk
     assert len(shortcuts) == 1
     shortcuts[0].activated.emit()
     assert opened == [True]
+
+
+def test_ctrl_return_presses_start_only_when_it_can(window):
+    from PySide6.QtGui import QKeySequence, QShortcut
+
+    pressed = []
+    window.batch.start_btn.clicked.connect(lambda: pressed.append(True))
+    run = next(s for s in window.batch.findChildren(QShortcut) if s.key() == QKeySequence("Ctrl+Return"))
+    run.activated.emit()  # no videos yet: Start is disabled, nothing happens
+    assert pressed == []
