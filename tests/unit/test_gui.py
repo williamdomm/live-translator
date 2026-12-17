@@ -252,3 +252,18 @@ def test_videos_dropped_anywhere_on_the_page_are_added(window, tmp_path, monkeyp
     )
     window.batch.dropEvent(event)
     assert [r.path.name for r in window.batch.rows] == ["dropped.mkv"]
+
+
+def test_open_shortcut_on_the_translate_page_opens_the_file_chooser(window, monkeypatch):
+    from PySide6.QtGui import QKeySequence, QShortcut
+
+    opened = []
+    monkeypatch.setattr(window.batch, "_choose_files", lambda: opened.append(True))
+    shortcuts = [
+        s
+        for s in window.batch.findChildren(QShortcut)
+        if s.key() == QKeySequence(QKeySequence.StandardKey.Open)
+    ]
+    assert len(shortcuts) == 1
+    shortcuts[0].activated.emit()
+    assert opened == [True]

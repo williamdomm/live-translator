@@ -10,7 +10,15 @@ from dataclasses import dataclass
 from pathlib import Path
 
 from PySide6.QtCore import QObject, QPoint, Qt, Signal
-from PySide6.QtGui import QAction, QDragEnterEvent, QDragLeaveEvent, QDragMoveEvent, QDropEvent, QKeySequence
+from PySide6.QtGui import (
+    QAction,
+    QDragEnterEvent,
+    QDragLeaveEvent,
+    QDragMoveEvent,
+    QDropEvent,
+    QKeySequence,
+    QShortcut,
+)
 from PySide6.QtWidgets import (
     QAbstractItemView,
     QAbstractScrollArea,
@@ -166,6 +174,8 @@ class BatchPage(Page):
         self.drop = DropZone(self._choose_files, self._choose_folder)
         self.drop.dropped.connect(self.add_paths)
         self.setAcceptDrops(True)  # files dropped anywhere on the page are added, not only on the zone
+        add = QShortcut(QKeySequence(QKeySequence.StandardKey.Open), self)  # ⌘O / Ctrl+O, only on this page
+        add.activated.connect(self._choose_files)
         self.body.addWidget(self.drop)
 
         middle = QHBoxLayout()
