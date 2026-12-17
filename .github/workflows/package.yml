@@ -46,10 +46,20 @@ jobs:
           "$exe" --help
           "$exe" models
           "$exe" config
+      - name: Checksums
+        shell: bash
+        run: |
+          # SHA-256 next to each installer, for the release notes and for users checking a download
+          for file in ${{ matrix.artifact }}; do
+            if command -v sha256sum >/dev/null; then sha256sum "$file"; else shasum -a 256 "$file"; fi | awk '{print $1}' > "$file.sha256"
+            echo "$(basename "$file"): $(cat "$file.sha256")" >> "$GITHUB_STEP_SUMMARY"
+          done
       - uses: actions/upload-artifact@v4
         with:
           name: livetrans-${{ runner.os }}
-          path: ${{ matrix.artifact }}
+          path: |
+            ${{ matrix.artifact }}
+            ${{ matrix.artifact }}.sha256
           if-no-files-found: error
       - name: Upload to the release
         if: inputs.release_tag != ''
