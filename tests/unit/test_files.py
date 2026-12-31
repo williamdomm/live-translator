@@ -22,3 +22,16 @@ def test_an_interrupted_save_keeps_the_previous_file(tmp_path, monkeypatch):
     monkeypatch.undo()
     assert [c.translation for c in load_json(path)] == ["Xin chào"]
     assert [p.name for p in tmp_path.iterdir()] == ["translated.vi.json"]  # no half-written file left behind
+
+
+@pytest.mark.parametrize("damage", ['{"ui_language": "v', "", "[1, 2]"])
+def test_the_app_starts_with_a_damaged_preferences_file(damage):
+    from livetrans.config import settings
+
+    path = settings.prefs_file()
+    path.write_text(damage, encoding="utf-8")
+    settings.get_settings.cache_clear()
+    assert settings.get_settings().style.value == "natural"
+    assert path.with_name("settings.json.damaged").read_text(encoding="utf-8") == damage
+    settings.save_preferences(style="clean")  # and preferences can be saved again
+    assert settings.get_settings().style.value == "clean"
