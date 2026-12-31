@@ -381,3 +381,23 @@ def test_a_language_change_waits_for_whatever_is_running(window):
     window.models._busy = False
     assert _wait(lambda: gui._windows != [window], seconds=5)
     gui._windows[0].close()
+
+
+def test_the_open_window_follows_a_switch_to_dark_mode(window):
+    from livetrans.gui import app as gui
+    from livetrans.gui import theme
+
+    app = QApplication.instance()
+    assert isinstance(app, QApplication)
+    gui._windows[:] = [window]
+    window.show_page(2)
+    try:
+        theme.apply(app, dark=False)
+        gui.follow_system_colours(app, dark=False)
+        assert gui._windows == [window]  # nothing changed: the window stays
+        gui.follow_system_colours(app, dark=True)
+        new = gui._windows[0]
+        assert theme.tokens() is theme.DARK and new is not window and new.stack.currentIndex() == 2
+        new.close()
+    finally:
+        theme.apply(app, dark=False)

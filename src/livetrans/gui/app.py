@@ -211,6 +211,15 @@ def _retry(old: MainWindow) -> None:
         relaunch(old, tell=False)
 
 
+def follow_system_colours(app: QApplication, *, dark: bool | None = None) -> None:
+    """The system switched between light and dark while the app is open. Colours change at once; the icons,
+    drawn in the old colours, follow when the window is rebuilt (after anything that is running)."""
+    before = theme.tokens()
+    theme.apply(app, dark=dark)
+    if theme.tokens() is not before and _windows:
+        relaunch(_windows[0], tell=False)
+
+
 def run(profile: Profile | None = None) -> int:
     prepare_ui_process()
     QApplication.setApplicationName("livetrans")
@@ -223,4 +232,5 @@ def run(profile: Profile | None = None) -> int:
     window = MainWindow(profile or get_profile())
     _windows[:] = [window]
     window.show()
+    app.styleHints().colorSchemeChanged.connect(lambda _scheme: follow_system_colours(app))
     return app.exec()
