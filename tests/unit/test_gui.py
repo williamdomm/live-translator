@@ -343,3 +343,11 @@ def test_the_end_of_a_run_is_reported_as_it_was(window, tmp_path):
     done.kind, done.outputs = "ok", {"srt": tmp_path / "a.srt"}
     batch._done("done")
     assert batch.status.text() == "Done: 1 video translated."
+
+
+def test_the_row_menu_acts_on_the_row_under_the_pointer(window):
+    batch = window.batch
+    _queue(batch, "a.mkv", "b.mkv", "c.mkv")
+    batch.table.selectRow(0)
+    batch._menu_for(2).actions()[-1].trigger()  # "Remove from the list"
+    assert [r.path.name for r in batch.rows] == ["a.mkv", "b.mkv"]

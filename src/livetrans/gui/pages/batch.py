@@ -435,8 +435,12 @@ class BatchPage(Page):
 
     def _row_menu(self, pos: QPoint) -> None:
         index = self.table.indexAt(pos).row()
-        if index < 0:
-            return
+        if index >= 0:
+            self._menu_for(index).exec(self.table.viewport().mapToGlobal(pos))
+
+    def _menu_for(self, index: int) -> QMenu:
+        if index not in {i.row() for i in self.table.selectedIndexes()}:
+            self.table.selectRow(index)  # the menu acts on the row under the pointer, not an older selection
         menu = QMenu(self)
         row = self.rows[index]
         if row.outputs:
@@ -444,7 +448,7 @@ class BatchPage(Page):
         menu.addAction(_("Show the video in its folder"), lambda: open_path(row.path))
         if not self._running:
             menu.addAction(_("Remove from the list"), self.remove_selected)
-        menu.exec(self.table.viewport().mapToGlobal(pos))
+        return menu
 
     def _open_row(self, index: int) -> None:
         row = self.rows[index]
