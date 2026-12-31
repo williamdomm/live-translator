@@ -411,3 +411,18 @@ async def test_a_damaged_result_from_an_earlier_run_is_redone(tmp_path, damage):
     out = await run_video(plan, opts, again, log=messages.append)
     assert again.mt.calls == 2 and len(read_subtitles(out["srt"])) == 2
     assert sum("is damaged" in m for m in messages) == 2
+
+
+async def test_a_folder_that_cannot_be_written_is_reported_before_any_work(tmp_path):
+    from livetrans.errors import MediaError
+
+    video = tmp_path / "m.mkv"
+    video.write_text("x", encoding="utf-8")
+    (tmp_path / "m.en.srt").write_text(SRT, encoding="utf-8")
+    not_a_folder = tmp_path / "results"
+    not_a_folder.write_text("x", encoding="utf-8")
+    opts = BatchOptions(frozenset({"text"}), Lang.VI, out_dir=not_a_folder, mux=False)
+    engines = FakeEngines()
+    with pytest.raises(MediaError, match="choose another results folder"):
+        await run_video(plan_video(video, opts, engines.profile, fake_probe(V)), opts, engines)
+    assert engines.mt.calls == 0

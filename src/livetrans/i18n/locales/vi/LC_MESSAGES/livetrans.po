@@ -6,7 +6,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: livetrans 0.1\n"
 "Report-Msgid-Bugs-To: https://github.com/williamdomm/live-translator/issues\n"
-"POT-Creation-Date: 2026-12-31 14:36+0700\n"
+"POT-Creation-Date: 2026-12-31 14:37+0700\n"
 "PO-Revision-Date: 2026-12-09 14:20+0700\n"
 "Last-Translator: livetrans contributors\n"
 "Language: vi\n"
@@ -768,6 +768,10 @@ msgstr "âm thanh"
 
 msgid "audio → speech recognition"
 msgstr "âm thanh → nhận dạng giọng nói"
+
+#, python-brace-format
+msgid "cannot save results in {folder} ({error}); choose another results folder"
+msgstr "không lưu được kết quả vào {folder} ({error}); hãy chọn thư mục lưu khác"
 
 msgid "detect"
 msgstr "tự nhận"

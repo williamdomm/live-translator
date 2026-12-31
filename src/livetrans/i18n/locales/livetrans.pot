@@ -757,6 +757,10 @@ msgstr ""
 msgid "audio → speech recognition"
 msgstr ""
 
+#, python-brace-format
+msgid "cannot save results in {folder} ({error}); choose another results folder"
+msgstr ""
+
 msgid "detect"
 msgstr ""
 

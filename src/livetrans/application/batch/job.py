@@ -13,6 +13,7 @@ from __future__ import annotations
 
 import asyncio
 import contextlib
+import tempfile
 import threading
 import time
 from collections.abc import Callable
@@ -492,7 +493,16 @@ async def run_video(
 ) -> dict[str, Path]:
     out = opts.out_dir or plan.video.parent
     work = out / f"{plan.video.stem}.livetrans"
-    work.mkdir(parents=True, exist_ok=True)
+    try:  # before any long work: a film on a read-only drive or a network share without write access
+        work.mkdir(parents=True, exist_ok=True)
+        with tempfile.TemporaryFile(dir=work):
+            pass
+    except OSError as exc:
+        raise MediaError(
+            _("cannot save results in {folder} ({error}); choose another results folder").format(
+                folder=out, error=exc.strerror or exc
+            )
+        ) from exc
     job = _Job(plan, opts, engines, log, out, work, step)
     t0 = time.perf_counter()
 
