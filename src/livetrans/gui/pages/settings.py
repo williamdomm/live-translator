@@ -21,6 +21,7 @@ RELEASES_URL = "https://github.com/williamdomm/live-translator/releases"
 
 class SettingsPage(Page):
     language_changed = Signal(str)
+    out_dir_changed = Signal(object)  # Path, or None for next to each video
 
     def __init__(self, profile: Profile) -> None:
         super().__init__(_("Settings"), _("Everything here is remembered for next time."))
@@ -109,6 +110,11 @@ class SettingsPage(Page):
     def _set_out(self, folder: Path | None) -> None:
         save_preferences(batch_out_dir=folder)
         self._show_out(folder)
+        self.out_dir_changed.emit(folder)
+
+    def refresh(self) -> None:
+        """A run started on the Translate videos page may have saved another results folder."""
+        self._show_out(get_settings().batch_out_dir)
 
     def _show_out(self, folder: Path | None) -> None:
         self.out_label.setText(str(folder) if folder else _("Next to each video"))

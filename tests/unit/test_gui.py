@@ -351,3 +351,15 @@ def test_the_row_menu_acts_on_the_row_under_the_pointer(window):
     batch.table.selectRow(0)
     batch._menu_for(2).actions()[-1].trigger()  # "Remove from the list"
     assert [r.path.name for r in batch.rows] == ["a.mkv", "b.mkv"]
+
+
+def test_the_results_folder_is_the_same_on_both_pages(window, tmp_path):
+    from livetrans.config.settings import save_preferences
+
+    window.settings._set_out(tmp_path)
+    assert window.batch.form().out_dir == str(tmp_path)
+    window.settings._set_out(None)
+    assert window.batch.form().out_dir == ""
+    save_preferences(batch_out_dir=tmp_path)  # as when a run is started with another folder
+    window.show_page(3)
+    assert window.settings.out_label.text() == str(tmp_path)

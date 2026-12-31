@@ -47,6 +47,7 @@ class MainWindow(QMainWindow):
         self.models = ModelsPage(profile)
         self.settings = SettingsPage(profile)
         self.models.changed.connect(self._update_banner)
+        self.settings.out_dir_changed.connect(self.batch.set_out_dir)
         self.settings.language_changed.connect(lambda _code: relaunch(self))
 
         self.stack = QStackedWidget()
@@ -129,6 +130,8 @@ class MainWindow(QMainWindow):
             self.setWindowTitle(f"{button.text()} — livetrans")  # shown by ⌘Tab / Alt+Tab and the Window menu
         if self.stack.currentWidget() is self.models:
             self.models.refresh()
+        elif self.stack.currentWidget() is self.settings:
+            self.settings.refresh()
 
     def _update_banner(self) -> None:
         need = self.models.needed()

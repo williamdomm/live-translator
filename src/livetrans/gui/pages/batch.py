@@ -475,6 +475,12 @@ class BatchPage(Page):
             self.next_to.setChecked(True)
         self._show_out_dir()
 
+    def set_out_dir(self, folder: Path | None) -> None:
+        """The results folder chosen on the Settings page."""
+        self._out_dir = folder
+        (self.in_folder if folder else self.next_to).setChecked(True)
+        self._show_out_dir()
+
     def _show_out_dir(self) -> None:
         if self._out_dir:
             self.in_folder.setText(_("In {folder}").format(folder=self._out_dir.name or str(self._out_dir)))
