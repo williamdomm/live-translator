@@ -101,7 +101,7 @@ def test_models_page_offers_only_missing_required_models(window, monkeypatch):
     assert window.banner.isVisibleTo(window) == bool(needed)
 
 
-def test_language_change_rebuilds_the_window_in_vietnamese(window, monkeypatch):
+def test_language_change_rebuilds_the_window_in_vietnamese(window, tmp_path, monkeypatch):
     from livetrans.config.settings import get_settings
     from livetrans.gui import app as gui
     from livetrans.i18n import set_language
@@ -109,9 +109,14 @@ def test_language_change_rebuilds_the_window_in_vietnamese(window, monkeypatch):
     monkeypatch.setenv("LIVETRANS_UI_LANGUAGE", "vi")  # tests pin English through this variable
     get_settings.cache_clear()
     try:
+        film = tmp_path / "film.mkv"
+        film.write_text("x", encoding="utf-8")
+        window.batch.add_paths([film])
+        window.show_page(3)
         gui.relaunch(window)
         new = gui._windows[0]
         assert new is not window and new.stack.currentIndex() == 3  # back on Settings
+        assert new.batch.queued() == [film]  # the queue survives
         assert new.nav.button(0).text().endswith("Dịch video")
         new.close()
     finally:
@@ -363,3 +368,16 @@ def test_the_results_folder_is_the_same_on_both_pages(window, tmp_path):
     save_preferences(batch_out_dir=tmp_path)  # as when a run is started with another folder
     window.show_page(3)
     assert window.settings.out_label.text() == str(tmp_path)
+
+
+def test_a_language_change_waits_for_whatever_is_running(window):
+    from livetrans.gui import app as gui
+
+    window.show()
+    gui._windows[:] = [window]
+    window.models._busy = True  # a download; a run and a live session count too
+    gui.relaunch(window, tell=False)
+    assert gui._windows == [window] and window.isVisible()
+    window.models._busy = False
+    assert _wait(lambda: gui._windows != [window], seconds=5)
+    gui._windows[0].close()

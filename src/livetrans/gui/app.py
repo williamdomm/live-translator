@@ -5,7 +5,7 @@ from __future__ import annotations
 
 import sys
 
-from PySide6.QtCore import QByteArray, QSize, Qt
+from PySide6.QtCore import QByteArray, QSize, Qt, QTimer
 from PySide6.QtGui import QCloseEvent, QIcon, QKeySequence, QShortcut
 from PySide6.QtWidgets import (
     QApplication,
@@ -38,6 +38,7 @@ class MainWindow(QMainWindow):
     def __init__(self, profile: Profile) -> None:
         super().__init__()
         self.profile = profile
+        self.rebuild_pending = False
         self.prefs = app_prefs()
         self.setWindowTitle("livetrans")
         self.setMinimumSize(980, 680)
@@ -133,6 +134,10 @@ class MainWindow(QMainWindow):
         elif self.stack.currentWidget() is self.settings:
             self.settings.refresh()
 
+    def busy(self) -> bool:
+        """A run, a live session or a download is going on: rebuilding the window would cut it off."""
+        return self.batch._running or self.live._proc is not None or self.models._busy
+
     def _update_banner(self) -> None:
         need = self.models.needed()
         if need:
@@ -179,20 +184,31 @@ def nav_icon(name: str) -> QIcon:
 _windows: list[MainWindow] = []  # keeps the current window alive
 
 
-def relaunch(old: MainWindow) -> None:
-    """Rebuild the window in the newly chosen language (texts are made when widgets are built)."""
-    if old.batch._running:
-        QMessageBox.information(old, "livetrans", _("The new language applies after the current run."))
+def relaunch(old: MainWindow, *, tell: bool = True) -> None:
+    """Rebuild the window in the newly chosen language (texts are made when widgets are built), on the same
+    page and with the same queue. While something runs in the window it is left alone and rebuilt after."""
+    if old.busy():
+        if tell:
+            QMessageBox.information(old, "livetrans", _("The new language applies after the current run."))
+        if not old.rebuild_pending:
+            old.rebuild_pending = True
+            QTimer.singleShot(1000, lambda: _retry(old))
         return
     set_language(get_settings().ui_language)
     old.prefs.setValue("window/geometry", old.saveGeometry())
     window = MainWindow(old.profile)
-    window.show_page(3)
+    window.batch.add_paths(old.batch.queued())
+    window.show_page(old.stack.currentIndex())
     window.show()
     _windows[:] = [window]
-    old.live.stop()
     old.hide()
     old.deleteLater()
+
+
+def _retry(old: MainWindow) -> None:
+    old.rebuild_pending = False
+    if old.isVisible():  # not closed meanwhile
+        relaunch(old, tell=False)
 
 
 def run(profile: Profile | None = None) -> int:

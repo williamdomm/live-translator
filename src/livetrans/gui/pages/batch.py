@@ -407,6 +407,9 @@ class BatchPage(Page):
             self._add_table_row()
         self._replan()
 
+    def queued(self) -> list[Path]:
+        return [r.path for r in self.rows]
+
     def _add_table_row(self) -> None:
         n = self.table.rowCount()
         self.table.insertRow(n)
