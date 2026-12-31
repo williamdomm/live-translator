@@ -1,5 +1,7 @@
 """Wrong command-line input is answered with what to change, not with a traceback."""
 
+import re
+
 import pytest
 from typer.testing import CliRunner
 
@@ -17,7 +19,7 @@ def _usage_error(*args: str) -> str:
     result = CliRunner().invoke(app, list(args), env={"COLUMNS": "200", "NO_COLOR": "1"})
     assert result.exit_code == 2, result.output
     assert isinstance(result.exception, SystemExit)  # a message, not an unhandled error
-    return result.output
+    return re.sub(r"\x1b\[[0-9;]*m", "", result.output)  # GitHub Actions gets colours, even inside words
 
 
 @pytest.mark.parametrize("option", ["--target", "--source"])
