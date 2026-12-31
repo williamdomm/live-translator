@@ -20,6 +20,7 @@ from pydantic_settings import (
     SettingsConfigDict,
 )
 
+from livetrans.config.files import write_text
 from livetrans.domain.types import Style
 
 UiLanguage = Literal["en", "vi"]
@@ -80,7 +81,6 @@ def save_preferences(**changes: Any) -> Settings:
             current.pop(key, None)
         else:
             current[key] = str(value)
-    path.parent.mkdir(parents=True, exist_ok=True)
-    path.write_text(json.dumps(current, indent=2, ensure_ascii=False), encoding="utf-8")
+    write_text(path, json.dumps(current, indent=2, ensure_ascii=False))
     get_settings.cache_clear()
     return get_settings()

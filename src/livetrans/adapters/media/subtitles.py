@@ -6,6 +6,7 @@ import json
 from dataclasses import asdict, dataclass
 from pathlib import Path
 
+from livetrans.config.files import write_text
 from livetrans.domain.types import Lang
 from livetrans.errors import MediaError
 
@@ -84,7 +85,7 @@ def write_srt(cues: list[Cue], path: Path, lang: Lang, bilingual: bool = False) 
 
 
 def save_json(cues: list[Cue], path: Path) -> None:
-    path.write_text(json.dumps([asdict(c) for c in cues], ensure_ascii=False, indent=1), encoding="utf-8")
+    write_text(path, json.dumps([asdict(c) for c in cues], ensure_ascii=False, indent=1))
 
 
 def load_json(path: Path) -> list[Cue]:

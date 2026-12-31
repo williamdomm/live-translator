@@ -10,6 +10,7 @@ import contextlib
 import json
 from pathlib import Path
 
+from livetrans.config.files import write_text
 from livetrans.config.profiles import Profile
 from livetrans.config.settings import get_settings
 
@@ -48,5 +49,4 @@ def record(profile: Profile, key: str, value: float) -> None:
     mine = data.setdefault(_key(profile), {})
     mine[key] = round(value if key not in mine else (mine[key] + value) / 2, 4)
     with contextlib.suppress(OSError):
-        _file().parent.mkdir(parents=True, exist_ok=True)
-        _file().write_text(json.dumps(data, indent=2), encoding="utf-8")
+        write_text(_file(), json.dumps(data, indent=2))
