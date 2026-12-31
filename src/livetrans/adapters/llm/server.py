@@ -155,6 +155,7 @@ class LlamaServer:
         log.info("starting llama-server: %s", " ".join(self._cmd[1:3]))
         self._proc = subprocess.Popen(
             self._cmd,
+            stdin=subprocess.DEVNULL,  # never share ours: live mode waits on it for the signal to stop
             stdout=self._log_file or subprocess.DEVNULL,
             stderr=subprocess.STDOUT,
             creationflags=no_window_flags(),  # no console window under the windowed desktop app

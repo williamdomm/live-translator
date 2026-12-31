@@ -7,7 +7,6 @@ the terminal UI's own loop.
 from __future__ import annotations
 
 import asyncio
-import os
 from typing import ClassVar
 
 from rich.text import Text
@@ -18,7 +17,7 @@ from textual.containers import Horizontal, Vertical
 from textual.screen import Screen
 from textual.widgets import Button, Checkbox, Footer, Header, Label, RichLog, Select
 
-from livetrans.application.live.launcher import live_command
+from livetrans.application.live.launcher import live_command, live_environment
 from livetrans.config.settings import get_settings, save_preferences
 from livetrans.domain.types import Lang
 from livetrans.i18n import _
@@ -105,9 +104,12 @@ class LiveScreen(Screen[None]):
     async def _follow(self, cmd: list[str]) -> None:
         log = self.query_one("#live-log", RichLog)
         log.write(Text("$ livetrans " + " ".join(cmd[3:]), style="dim"))
-        env = {**os.environ, "PYTHONUNBUFFERED": "1", "COLUMNS": "110"}
         self._proc = await asyncio.create_subprocess_exec(
-            *cmd, stdout=asyncio.subprocess.PIPE, stderr=asyncio.subprocess.STDOUT, env=env
+            *cmd,
+            stdin=asyncio.subprocess.PIPE,  # closed to stop it, see application.live.launcher
+            stdout=asyncio.subprocess.PIPE,
+            stderr=asyncio.subprocess.STDOUT,
+            env=live_environment(),
         )
         self._toggle(running=True)
         assert self._proc.stdout is not None
@@ -122,8 +124,8 @@ class LiveScreen(Screen[None]):
 
     @on(Button.Pressed, "#stop")
     def action_stop(self) -> None:
-        if self._proc and self._proc.returncode is None:
-            self._proc.terminate()
+        if self._proc and self._proc.returncode is None and self._proc.stdin:
+            self._proc.stdin.close()
 
     def on_unmount(self) -> None:
         self.action_stop()

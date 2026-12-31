@@ -5,7 +5,6 @@ starts it, shows its state, and stops it."""
 
 from __future__ import annotations
 
-import os
 import subprocess
 import sys
 import threading
@@ -20,7 +19,7 @@ from PySide6.QtWidgets import (
     QPlainTextEdit,
 )
 
-from livetrans.application.live.launcher import live_command
+from livetrans.application.live.launcher import live_command, live_environment
 from livetrans.config.runtime import no_window_flags
 from livetrans.config.settings import get_settings, save_preferences
 from livetrans.domain.types import Lang
@@ -198,9 +197,13 @@ class LivePage(Page):
             source, str(self.target.currentData()), outputs, self.show_source.isChecked(), True, style
         )
         self.log_view.appendPlainText("$ livetrans " + " ".join(cmd[cmd.index("live") :]))
-        env = {**os.environ, "PYTHONUNBUFFERED": "1", "COLUMNS": "110", "NO_COLOR": "1"}
         self._proc = subprocess.Popen(
-            cmd, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, env=env, creationflags=no_window_flags()
+            cmd,
+            stdin=subprocess.PIPE,  # closed to stop it, see application.live.launcher
+            stdout=subprocess.PIPE,
+            stderr=subprocess.STDOUT,
+            env=live_environment(NO_COLOR="1"),
+            creationflags=no_window_flags(),
         )
         self._set_running(True)
         proc = self._proc
@@ -216,7 +219,8 @@ class LivePage(Page):
     def stop(self) -> None:
         if self._proc and self._proc.poll() is None:
             self._stopping = True
-            self._proc.terminate()
+            if self._proc.stdin:
+                self._proc.stdin.close()
             self.state.setText(_("Stopping…"))
 
     def _line(self, text: str) -> None:

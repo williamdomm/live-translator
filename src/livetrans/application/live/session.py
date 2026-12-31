@@ -6,16 +6,20 @@ Qt owns the main thread (overlay, region picker); asyncio runs on the same loop 
 from __future__ import annotations
 
 import asyncio
+import contextlib
 import logging
+import os
 import sys
+import time
 from contextlib import ExitStack
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any, Literal
 
-from livetrans.adapters.llm.server import LlamaServer
+from livetrans.adapters.llm.server import LlamaServer, stop_all_servers
 from livetrans.adapters.llm.translator import LlamaTranslator
 from livetrans.application.live.echo import EchoGate
+from livetrans.application.live.launcher import when_stdin_closes
 from livetrans.application.live.pipeline import Pipeline
 from livetrans.config.catalog import CANDIDATES, resolve
 from livetrans.config.profiles import Profile, live_model
@@ -53,9 +57,20 @@ def run_live(opts: LiveOptions, profile: Profile) -> None:
     app = QApplication.instance() or QApplication(sys.argv)
     loop = qasync.QEventLoop(app)
     asyncio.set_event_loop(loop)
-    with ExitStack() as stack, loop:
-        session = _build(opts, profile, stack)
+    with contextlib.suppress(asyncio.CancelledError), ExitStack() as stack, loop:
+        session = loop.create_task(_build(opts, profile, stack))
+        when_stdin_closes(lambda: _stop(loop, session))
         loop.run_until_complete(session)
+
+
+def _stop(loop: asyncio.AbstractEventLoop, session: asyncio.Task[None], grace_s: float = 5.0) -> None:
+    """End the session from another thread. While a model loads the loop cannot react; after `grace_s` the
+    process ends anyway, with its model servers stopped."""
+    with contextlib.suppress(RuntimeError):  # the loop has just closed: the session is over
+        loop.call_soon_threadsafe(session.cancel)
+    time.sleep(grace_s)
+    stop_all_servers()
+    os._exit(0)
 
 
 def _screen_source(opts: LiveOptions, profile: Profile) -> Any | None:
