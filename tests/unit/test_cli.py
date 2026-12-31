@@ -49,3 +49,16 @@ def test_a_glossary_saved_by_a_windows_editor_is_read(tmp_path):
     path = tmp_path / "terms.json"
     path.write_text('{"Winterfell": "Lâu đài Winterfell"}', encoding="utf-8-sig")
     assert _glossary(path) == {"Winterfell": "Lâu đài Winterfell"}
+
+
+def test_an_unknown_profile_lists_the_known_ones(monkeypatch):
+    from livetrans.config.profiles import get_profile
+    from livetrans.config.settings import get_settings
+    from livetrans.errors import UnsupportedError
+
+    with pytest.raises(UnsupportedError, match=r"--profile.*mac-m1, win-940mx"):
+        get_profile("mac-m9")
+    monkeypatch.setenv("LIVETRANS_PROFILE", "mac-m9")
+    get_settings.cache_clear()
+    with pytest.raises(UnsupportedError, match="LIVETRANS_PROFILE"):
+        get_profile()

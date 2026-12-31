@@ -17,6 +17,7 @@ from pydantic import BaseModel, ConfigDict
 
 from livetrans.config.catalog import CANDIDATES
 from livetrans.config.hardware import Hardware
+from livetrans.errors import UnsupportedError
 
 
 class Profile(BaseModel):
@@ -182,5 +183,13 @@ def get_profile(name: str | None = None) -> Profile:
     from livetrans.config.settings import get_settings
 
     if name:
-        return PROFILES[name]
-    return fit_to(PROFILES[get_settings().profile or detect_profile()], detect())
+        return _named(name, "--profile")
+    if saved := get_settings().profile:
+        return fit_to(_named(saved, "LIVETRANS_PROFILE"), detect())
+    return fit_to(PROFILES[detect_profile()], detect())
+
+
+def _named(name: str, where: str) -> Profile:
+    if name not in PROFILES:
+        raise UnsupportedError(f"{where}: no profile named {name!r}; use one of: {', '.join(PROFILES)}")
+    return PROFILES[name]
