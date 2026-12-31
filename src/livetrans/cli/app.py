@@ -130,8 +130,8 @@ def live(
         str, typer.Option(help="audio (system audio) or screen (on-screen subtitles, OCR).")
     ] = "audio",
     to: Annotated[str, typer.Option(help="text, speech or text,speech")] = "text",
-    target: Annotated[str, typer.Option(help="Target language.")] = "vi",
-    source_lang: Annotated[str | None, typer.Option("--source-lang", help="Default: detect.")] = None,
+    target: Annotated[Lang, typer.Option(help="Target language.")] = Lang.VI,
+    source_lang: Annotated[Lang | None, typer.Option("--source-lang", help="Default: detect.")] = None,
     show_source: Annotated[bool, typer.Option(help="Show the original line under the translation.")] = False,
     profile: Annotated[str | None, typer.Option(help="Hardware profile (default by OS).")] = None,
     download: Annotated[bool, typer.Option(help="Allow fetching missing model weights.")] = False,
@@ -145,8 +145,8 @@ def live(
     opts = LiveOptions(
         source=source,  # type: ignore[arg-type]
         outputs=_outputs(to),
-        target=Lang(target),
-        source_lang=Lang(source_lang) if source_lang else None,
+        target=target,
+        source_lang=source_lang,
         show_source=show_source,
         allow_download=download,
         log_dir=get_settings().models_dir.parent / "logs",
@@ -174,8 +174,8 @@ def _results_folder(out: Path | None, videos: list[Path]) -> Path | None:
 def batch(
     inputs: Annotated[list[Path], typer.Argument(help="Video files and/or folders.")],
     to: Annotated[str, typer.Option(help="text, speech or text,speech")] = "text",
-    target: Annotated[str, typer.Option(help="Target language.")] = "vi",
-    source: Annotated[str | None, typer.Option(help="Source language (default: detect).")] = None,
+    target: Annotated[Lang, typer.Option(help="Target language.")] = Lang.VI,
+    source: Annotated[Lang | None, typer.Option(help="Source language (default: detect).")] = None,
     select: Annotated[str | None, typer.Option(help="Which videos from the list, e.g. 1,3-5.")] = None,
     pick: Annotated[bool, typer.Option(help="Choose videos interactively.")] = False,
     out: Annotated[
@@ -209,7 +209,7 @@ def batch(
     from livetrans.application.batch.job import BatchOptions, plan_video, run_video
 
     outputs = _outputs(to)
-    tgt = Lang(target)
+    tgt = target
     if "speech" in outputs:
         check_speech_supported(tgt)
     prof = with_quality(get_profile(profile), quality)
@@ -229,7 +229,7 @@ def batch(
     opts = BatchOptions(
         to=outputs,
         target=tgt,
-        source=Lang(source) if source else None,
+        source=source,
         out_dir=out,
         glossary=json.loads(glossary.read_text(encoding="utf-8")) if glossary else {},
         force=force,
@@ -510,7 +510,7 @@ def bench_live(
         Path, typer.Argument(help="Video or audio file played in real time as the 'system audio'.")
     ],
     seconds: Annotated[float | None, typer.Option(help="Only the first N seconds.")] = 120,
-    target: str = "vi",
+    target: Lang = Lang.VI,
     partials: Annotated[bool, typer.Option(help="Drafts while speaking (off = previous behaviour).")] = True,
     profile: Annotated[str | None, typer.Option(help="Hardware profile (default by OS).")] = None,
     live_mt: Annotated[str | None, typer.Option(help="Override the live translation model.")] = None,
@@ -540,7 +540,7 @@ def bench_live(
             run_live_bench(
                 audio,
                 prof,
-                target=Lang(target),
+                target=target,
                 allow_download=download,
                 log_dir=get_settings().models_dir.parent / "logs",
                 seconds=seconds,
