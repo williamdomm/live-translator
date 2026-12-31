@@ -426,3 +426,9 @@ async def test_a_folder_that_cannot_be_written_is_reported_before_any_work(tmp_p
     with pytest.raises(MediaError, match="choose another results folder"):
         await run_video(plan_video(video, opts, engines.profile, fake_probe(V)), opts, engines)
     assert engines.mt.calls == 0
+
+
+def test_macos_companion_files_on_external_drives_are_not_videos(tmp_path):
+    for name in ("film.mkv", "._film.mkv"):
+        (tmp_path / name).write_text("x", encoding="utf-8")
+    assert [v.name for v in find_videos([tmp_path])] == ["film.mkv"]

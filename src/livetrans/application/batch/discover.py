@@ -29,7 +29,8 @@ def find_videos(inputs: list[Path], recursive: bool = True, *, strict: bool = Tr
             found.append(p)
         elif not p.exists() and strict:
             raise SystemExit(f"Not found: {p}")
-    found = [f for f in found if not is_livetrans_output(f)]
+    # macOS writes "._film.mkv" companions on USB drives and network shares: metadata, not videos
+    found = [f for f in found if not f.name.startswith("._") and not is_livetrans_output(f)]
     seen, out = set(), []
     for f in sorted(found, key=lambda x: (natural_key(str(x.parent)), natural_key(x.name))):
         key = f.resolve()
