@@ -394,3 +394,20 @@ def test_missing_paths_stop_the_command_line_but_not_the_app(tmp_path):
     with pytest.raises(SystemExit):
         find_videos([film, gone])
     assert find_videos([film, gone], strict=False) == [film]
+
+
+@pytest.mark.parametrize("damage", ['[{"start": 0, "en', "", '[{"unknown": 1}]'])
+async def test_a_damaged_result_from_an_earlier_run_is_redone(tmp_path, damage):
+    video = tmp_path / "m.mkv"
+    video.write_text("x", encoding="utf-8")
+    (tmp_path / "m.en.srt").write_text(SRT, encoding="utf-8")
+    opts = BatchOptions(frozenset({"text"}), Lang.VI, mux=False)
+    plan = plan_video(video, opts, FakeEngines.profile, fake_probe(V))
+    await run_video(plan, opts, FakeEngines(), log=lambda m: None)
+    for name in ("source.json", "translated.vi.json"):
+        (tmp_path / "m.livetrans" / name).write_text(damage, encoding="utf-8")
+    messages: list[str] = []
+    again = FakeEngines()
+    out = await run_video(plan, opts, again, log=messages.append)
+    assert again.mt.calls == 2 and len(read_subtitles(out["srt"])) == 2
+    assert sum("is damaged" in m for m in messages) == 2

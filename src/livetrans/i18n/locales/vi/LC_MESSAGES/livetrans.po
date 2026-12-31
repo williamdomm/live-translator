@@ -6,7 +6,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: livetrans 0.1\n"
 "Report-Msgid-Bugs-To: https://github.com/williamdomm/live-translator/issues\n"
-"POT-Creation-Date: 2026-12-17 20:41+0700\n"
+"POT-Creation-Date: 2026-12-31 14:36+0700\n"
 "PO-Revision-Date: 2026-12-09 14:20+0700\n"
 "Last-Translator: livetrans contributors\n"
 "Language: vi\n"
@@ -78,6 +78,10 @@ msgid ""
 msgstr ""
 "  thuyết minh: {lines} câu, {fast} câu phải đọc nhanh hơn (tối đa x{speed:.2f}), lấn sang câu sau tổng "
 "{over:.1f} s"
+
+#, python-brace-format
+msgid "  {name} is damaged; doing that step again"
+msgstr "  {name} bị hỏng; làm lại bước đó"
 
 #, python-brace-format
 msgid "  {n} lines, source language: {lang}"

@@ -323,7 +323,7 @@ class _Job:
         recognition = loop.run_in_executor(None, run)  # starts now, while the translation server loads
         self.log(_("  translating each scene as soon as it is recognized…"))
         tr_json = self._translation_file()
-        done = load_json(tr_json) if tr_json.exists() and not self.opts.force else []
+        done = self._saved(tr_json) or []
         profile = self.engines.profile
         try:
             translated = await translate_sections(
@@ -353,10 +353,20 @@ class _Job:
         suffix = "" if self.opts.style is Style.NATURAL else f".{self.opts.style.value}"
         return self.work / f"translated.{self.target.value}{suffix}.json"
 
+    def _saved(self, path: Path) -> list[Cue] | None:
+        """A step's result from an earlier run; None when there is none, or it cannot be read (then the step
+        runs again rather than failing every time)."""
+        if self.opts.force or not path.exists():
+            return None
+        try:
+            return load_json(path)
+        except (OSError, ValueError, TypeError):
+            self.log(_("  {name} is damaged; doing that step again").format(name=path.name))
+            return None
+
     def source_cues(self) -> list[Cue]:
         plan, src_json = self.plan, self.work / "source.json"
-        if src_json.exists() and not self.opts.force:
-            cues = load_json(src_json)
+        if (cues := self._saved(src_json)) is not None:
             self.log(_("  source: reusing {n} existing lines").format(n=len(cues)))
             return cues
         if plan.source == "audio":
@@ -383,7 +393,7 @@ class _Job:
 
         tr_json = self._translation_file()
         merged = merge_cues(cues, src_lang, recognized=self.plan.source == "audio")
-        done = load_json(tr_json) if tr_json.exists() and not self.opts.force else []
+        done = self._saved(tr_json) or []
         if done:
             self.log(
                 _("  resuming translation at line {i}/{n}").format(
