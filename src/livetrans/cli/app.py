@@ -170,6 +170,20 @@ def _results_folder(out: Path | None, videos: list[Path]) -> Path | None:
     return out
 
 
+def _glossary(path: Path) -> dict[str, str]:
+    """The user's terms, or a usage error saying what is wrong with the file."""
+    shape = '{"source term": "translation"}'
+    try:
+        terms = json.loads(path.read_text(encoding="utf-8-sig"))  # Windows editors may add a byte-order mark
+    except OSError as exc:
+        raise typer.BadParameter(f"cannot read {path}: {exc.strerror}", param_hint="--glossary") from exc
+    except ValueError as exc:
+        raise typer.BadParameter(f"{path.name} is not valid JSON: {exc}", param_hint="--glossary") from exc
+    if not isinstance(terms, dict) or not all(isinstance(v, str) for v in terms.values()):
+        raise typer.BadParameter(f"{path.name} must look like {shape}", param_hint="--glossary")
+    return terms
+
+
 @app.command()
 def batch(
     inputs: Annotated[list[Path], typer.Argument(help="Video files and/or folders.")],
@@ -209,9 +223,9 @@ def batch(
     from livetrans.application.batch.job import BatchOptions, plan_video, run_video
 
     outputs = _outputs(to)
-    tgt = target
+    terms = _glossary(glossary) if glossary else {}
     if "speech" in outputs:
-        check_speech_supported(tgt)
+        check_speech_supported(target)
     prof = with_quality(get_profile(profile), quality)
     videos = find_videos(inputs, recursive=recursive)
     if not videos:
@@ -228,10 +242,10 @@ def batch(
     out = _results_folder(out, [videos[i] for i in idx])
     opts = BatchOptions(
         to=outputs,
-        target=tgt,
+        target=target,
         source=source,
         out_dir=out,
-        glossary=json.loads(glossary.read_text(encoding="utf-8")) if glossary else {},
+        glossary=terms,
         force=force,
         bilingual=bilingual,
         mux=mux,
@@ -241,7 +255,7 @@ def batch(
     console.print(
         "\n"
         + _("Profile [bold]{profile}[/] · into {lang} · style {style} · outputs: {outputs}").format(
-            profile=prof.name, lang=tgt.value, style=style.value, outputs=", ".join(sorted(outputs))
+            profile=prof.name, lang=target.value, style=style.value, outputs=", ".join(sorted(outputs))
         )
         + "\n"
         + (_("Results go to {folder}").format(folder=out) if out else _("Results go next to each video"))
