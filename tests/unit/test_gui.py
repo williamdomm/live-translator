@@ -401,3 +401,23 @@ def test_the_open_window_follows_a_switch_to_dark_mode(window):
         new.close()
     finally:
         theme.apply(app, dark=False)
+
+
+def test_download_problems_are_shown_before_and_after(window, monkeypatch):
+    import livetrans.gui.pages.models as page_mod
+
+    models, tried = window.models, []
+
+    def fail_first(candidate, profile):
+        tried.append(candidate.name)
+        if len(tried) == 1:
+            raise OSError("connection lost")
+
+    monkeypatch.setattr(page_mod, "download", fail_first)
+    monkeypatch.setattr(page_mod, "free_gb", lambda: 1.2)
+    models.download(["hymt3-1.8b-q4"])  # one model's own button checks the space as well
+    assert tried == [] and "Not enough space" in models.activity.text()
+    monkeypatch.setattr(page_mod, "free_gb", lambda: 500.0)
+    models.download(["hymt3-1.8b-q4", "cohere-nano"])
+    assert _wait(lambda: not models._busy)
+    assert len(tried) == 2 and "connection lost" in models.activity.text()

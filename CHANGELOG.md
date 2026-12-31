@@ -14,8 +14,20 @@ based on [Keep a Changelog](https://keepachangelog.com/).
 - Episodes are listed in natural order (Episode 2 before Episode 10).
 - Issue templates; the Package workflow writes a SHA-256 file next to each installer.
 
+- The open window follows a switch between light and dark mode.
+- The command line answers an unknown language or profile, or a glossary file it cannot use, with what to change.
+
 ### Fixed
 
+- The translation model no longer stays in memory after quitting during a run or stopping live mode.
+- Preferences and unfinished translations are written in one step, so a crash or power cut cannot damage them; a
+  file that is damaged anyway is redone (translations) or set aside (preferences) instead of failing every time.
+- A results folder that cannot be written to is reported before any work starts.
+- A run that could not start is reported as failed, not as "Done: 0 videos".
+- The queue survives a language change, and the change waits for downloads and live mode.
+- The results folder chosen in Settings applies at once; the queue's right-click menu acts on the row under the
+  pointer; download errors stay visible, and every download checks the free disk space.
+- `._` companion files on external drives are not listed as videos.
 - A file renamed or deleted while being dragged into the app no longer stops it.
 
 ## [0.2.0] — 2026-12-14

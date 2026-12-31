@@ -59,6 +59,7 @@ class ModelsPage(Page):
         self.bridge.finished.connect(self._finished)
         self.bridge.all_done.connect(self._all_done)
         self._busy = False
+        self._failed: list[str] = []  # messages of this round, shown together when it ends
 
         top = Card()
         row = QHBoxLayout()
@@ -156,8 +157,12 @@ class ModelsPage(Page):
 
     # --------------------------------------------------------------- download
     def download_needed(self) -> None:
-        need = self.needed()
-        size = sum(c.size_mb for c in need) / 1000
+        self.download([c.name for c in self.needed()])
+
+    def download(self, names: list[str]) -> None:
+        if self._busy or not names:
+            return
+        size = sum(CANDIDATES[n].size_mb for n in names) / 1000
         if free_gb() < size + 1:
             self.activity.setText(
                 _("Not enough space: needs ~{need:.1f} GB, {free:.1f} GB free").format(
@@ -166,11 +171,7 @@ class ModelsPage(Page):
             )
             self.activity.show()
             return
-        self.download([c.name for c in need])
-
-    def download(self, names: list[str]) -> None:
-        if self._busy or not names:
-            return
+        self._failed = []
         self._busy = True
         self.bar.show()
         self.activity.show()
@@ -199,14 +200,17 @@ class ModelsPage(Page):
 
     def _finished(self, name: str, error: str) -> None:
         if error:
-            self.activity.setText(_("Could not download {name}: {error}").format(name=name, error=error))
+            self._failed.append(_("Could not download {name}: {error}").format(name=name, error=error))
+            self.activity.setText(self._failed[-1])
         self.refresh()
         self.changed.emit()
 
     def _all_done(self) -> None:
         self._busy = False
         self.bar.hide()
-        if not self.needed():
+        if self._failed:  # the next model's "Downloading…" had replaced them
+            self.activity.setText("\n".join(self._failed))
+        elif not self.needed():
             self.activity.setText(_("All set — every model this computer needs is here."))
         self.refresh()
         self.changed.emit()
