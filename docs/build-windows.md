@@ -298,7 +298,7 @@ Commit fixes following [CONTRIBUTING.md](../CONTRIBUTING.md):
 
 ## 11. Attach the installer to the release (only when the owner asks)
 
-Release [v0.2.0](https://github.com/williamdomm/live-translator/releases/tag/v0.2.0) is published with the
+Release [v0.2.1](https://github.com/williamdomm/live-translator/releases/tag/v0.2.1) is published with the
 macOS `.dmg`; the Windows installer is added to the same release once steps 8–9 pass. Releases are made by
 hand: a tag does not start any build, and nothing on a release is replaced automatically.
 
@@ -307,7 +307,7 @@ With the GitHub CLI (`winget install GitHub.cli`, then `gh auth login`):
 ```powershell
 $setup = Get-ChildItem dist\livetrans-*-windows-x64-setup.exe | Select-Object -First 1
 Get-FileHash $setup.FullName -Algorithm SHA256          # add this to the release notes
-gh release upload v0.2.0 $setup.FullName --repo williamdomm/live-translator
+gh release upload v0.2.1 $setup.FullName --repo williamdomm/live-translator
 ```
 
 `gh release upload` refuses a file name the release already has; do not add `--clobber` unless the owner asks
@@ -315,7 +315,7 @@ to replace it. Then edit the release notes: move "Windows" from "Not attached ye
 the size and SHA-256.
 
 Without a local build, the **Package** workflow can build the installer on GitHub (Actions → Package → Run
-workflow, `release_tag` = `v0.2.0`), but that build has not been checked on the laptop; prefer the one from
+workflow, `release_tag` = `v0.2.1`), but that build has not been checked on the laptop; prefer the one from
 steps 8–9.
 
 ## Troubleshooting

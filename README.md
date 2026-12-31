@@ -183,7 +183,7 @@ their own licenses.
 
 Download the installer for your platform from the
 [Releases](https://github.com/williamdomm/live-translator/releases) page. The current build is
-[0.2.0](https://github.com/williamdomm/live-translator/releases/tag/v0.2.0) (pre-release, macOS); changes are
+[0.2.1](https://github.com/williamdomm/live-translator/releases/tag/v0.2.1) (pre-release, macOS); changes are
 listed in [CHANGELOG.md](CHANGELOG.md).
 
 | Platform | File | Requirements |

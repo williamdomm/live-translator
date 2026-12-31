@@ -5,6 +5,10 @@ based on [Keep a Changelog](https://keepachangelog.com/).
 
 ## [Unreleased]
 
+## [0.2.1] — 2026-12-31
+
+Fixes live translation of system audio on macOS, which crashed in 0.2.0. Updating is recommended.
+
 ### Added
 
 - `livetrans --version`, and the version with a link to the releases in the desktop app's Settings.
@@ -13,7 +17,6 @@ based on [Keep a Changelog](https://keepachangelog.com/).
   Details log has a Copy link; the window title shows the current page.
 - Episodes are listed in natural order (Episode 2 before Episode 10).
 - Issue templates; the Package workflow writes a SHA-256 file next to each installer.
-
 - The open window follows a switch between light and dark mode.
 - The command line answers an unknown language or profile, or a glossary file it cannot use, with what to change.
 
@@ -69,5 +72,6 @@ the reference laptop.
 - Live mode (system audio or on-screen subtitles → overlay and voice-over) and batch mode (subtitles or audio →
   `.srt`, voice-over, `.mkv`), terminal UI, translation styles, benchmarks.
 
-[Unreleased]: https://github.com/williamdomm/live-translator/compare/v0.2.0...HEAD
+[Unreleased]: https://github.com/williamdomm/live-translator/compare/v0.2.1...HEAD
+[0.2.1]: https://github.com/williamdomm/live-translator/releases/tag/v0.2.1
 [0.2.0]: https://github.com/williamdomm/live-translator/releases/tag/v0.2.0

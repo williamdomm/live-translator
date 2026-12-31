@@ -40,7 +40,7 @@ body:
     attributes:
       label: livetrans version
       description: "`livetrans --version`, or the bottom of Settings in the app"
-      placeholder: "0.2.0"
+      placeholder: "0.2.1"
     validations:
       required: true
   - type: textarea
