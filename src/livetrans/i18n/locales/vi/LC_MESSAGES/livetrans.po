@@ -6,7 +6,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: livetrans 0.1\n"
 "Report-Msgid-Bugs-To: https://github.com/williamdomm/live-translator/issues\n"
-"POT-Creation-Date: 2026-12-31 14:37+0700\n"
+"POT-Creation-Date: 2026-12-31 14:40+0700\n"
 "PO-Revision-Date: 2026-12-09 14:20+0700\n"
 "Last-Translator: livetrans contributors\n"
 "Language: vi\n"
@@ -202,6 +202,9 @@ msgstr "Sao chép"
 #, python-brace-format
 msgid "Could not download {name}: {error}"
 msgstr "Không tải được {name}: {error}"
+
+msgid "Could not finish — see Details."
+msgstr "Chưa làm xong — xem Chi tiết."
 
 msgid ""
 "Could not hide the subtitle window from screen capture, so on-screen text recognition may read it (Windows "

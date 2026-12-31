@@ -185,6 +185,9 @@ msgstr ""
 msgid "Could not download {name}: {error}"
 msgstr ""
 
+msgid "Could not finish — see Details."
+msgstr ""
+
 msgid ""
 "Could not hide the subtitle window from screen capture, so on-screen text"
 " recognition may read it (Windows 10 version 2004 or later is needed)"

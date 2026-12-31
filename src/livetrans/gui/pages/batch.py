@@ -615,6 +615,8 @@ class BatchPage(Page):
             assert row.plan is not None
             row.status, row.kind, row.outputs, row.fraction = _("Waiting"), "idle", None, None
             row.stages = stage_shares(row.plan, "speech" in opts.to)
+            if cell := self.table.cellWidget(i, 1):
+                cell.setToolTip("")  # an earlier run's error
             self._draw_row(i)
         self._meter = RateMeter()
         self._cancel.clear()
@@ -732,10 +734,13 @@ class BatchPage(Page):
         self._set_running(False)
         self.progress.setRange(0, 1)
         self.progress.setValue(1 if outcome == "done" else 0)
-        finished = [r for r in self.rows if r.outputs]
-        failed = sum(1 for r in self.rows if r.kind == "error")
+        ran = [self.rows[i] for i in self._run_rows]  # not the videos that could not even be read
+        finished = [r for r in ran if r.outputs]
+        failed = sum(1 for r in ran if r.kind == "error")
         if outcome == "stopped":
             text = _("Stopped. Press Start to continue where it left off.")
+        elif outcome == "failed":
+            text = _("Could not finish — see Details.")
         elif failed:
             text = _("Finished with {n} failed — see Details.").format(n=failed)
         else:

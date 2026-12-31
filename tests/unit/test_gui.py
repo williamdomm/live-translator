@@ -318,3 +318,28 @@ def test_details_log_can_be_copied(window):
     copy = next(b for b in window.batch.findChildren(QPushButton) if b.text() == "Copy")
     copy.click()
     assert QApplication.clipboard().text() == "── [1/1] film.mkv" and copy.text() == "Copied"
+
+
+def _queue(batch, *names: str) -> list:
+    """Rows as after adding videos, without planning them."""
+    from pathlib import Path
+
+    from livetrans.gui.pages.batch import Row
+
+    for name in names:
+        batch.rows.append(Row(Path("/films") / name, status="Ready"))
+        batch._add_table_row()
+    batch._summary()
+    return batch.rows
+
+
+def test_the_end_of_a_run_is_reported_as_it_was(window, tmp_path):
+    batch = window.batch
+    done, unreadable = _queue(batch, "a.mkv", "b.mkv")
+    unreadable.kind = "error"  # never planned, so not part of the run
+    batch._run_rows = [0]
+    batch._done("failed")  # e.g. the translation server did not start
+    assert "Could not finish" in batch.status.text()
+    done.kind, done.outputs = "ok", {"srt": tmp_path / "a.srt"}
+    batch._done("done")
+    assert batch.status.text() == "Done: 1 video translated."
