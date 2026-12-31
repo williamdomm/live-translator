@@ -26,8 +26,8 @@ def when_stdin_closes(stop: Callable[[], None]) -> None:
     if os.environ.get(FOLLOW_STDIN) != "1" or sys.stdin is None:
         return
 
-    # read the descriptor, not sys.stdin: a thread blocked inside that object's lock aborts the interpreter when
-    # the session ends by itself
+    # read the descriptor, not sys.stdin: a thread holding that object's lock aborts the interpreter when the
+    # session ends by itself
     fd = sys.stdin.fileno()
 
     def wait() -> None:

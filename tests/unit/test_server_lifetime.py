@@ -102,7 +102,7 @@ def test_live_mode_ends_and_stops_its_server_when_the_app_closes_its_input(fake_
 def test_live_mode_can_end_by_itself_while_the_app_is_still_there():
     from livetrans.application.live.launcher import live_environment
 
-    code = "from livetrans.application.live.launcher import when_stdin_closes; when_stdin_closes(lambda: None)"
+    code = "from livetrans.application.live import launcher; launcher.when_stdin_closes(lambda: None)"
     proc = subprocess.Popen(
         [sys.executable, "-c", code], stdin=subprocess.PIPE, stderr=subprocess.PIPE, env=live_environment()
     )

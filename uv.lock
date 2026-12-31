@@ -1573,6 +1573,7 @@ live = [
     { name = "soxr" },
 ]
 live-macos = [
+    { name = "pyobjc-framework-libdispatch", marker = "sys_platform == 'darwin'" },
     { name = "pyobjc-framework-screencapturekit", marker = "sys_platform == 'darwin'" },
 ]
 live-windows = [
@@ -1640,6 +1641,7 @@ requires-dist = [
     { name = "pycaw", marker = "sys_platform == 'win32' and extra == 'live-windows'", specifier = ">=20251023" },
     { name = "pydantic", specifier = ">=2.14" },
     { name = "pydantic-settings", specifier = ">=2.16" },
+    { name = "pyobjc-framework-libdispatch", marker = "sys_platform == 'darwin' and extra == 'live-macos'", specifier = ">=11" },
     { name = "pyobjc-framework-screencapturekit", marker = "sys_platform == 'darwin' and extra == 'live-macos'", specifier = ">=11" },
     { name = "pyside6", marker = "extra == 'live'", specifier = ">=6.10" },
     { name = "pysilero-vad", marker = "extra == 'batch'", specifier = ">=3.0" },
@@ -3266,6 +3268,25 @@ wheels = [
     { url = "https://files.pythonhosted.org/packages/b3/cd/49fbc212bbf54fea3b2cbef2bb4a0fcfdfcde1b34b5e3f2fc534e3d133ed/pyobjc_framework_coreml-13.1-cp314-cp314t-macosx_10_15_universal2.whl", hash = "sha256:7e2ed526e5612f040a6efe262620fc29d28300469d9ba2e58a9570516f9f96b3", size = 12287, upload-time = "2026-11-24T20:16:34.092Z" },
     { url = "https://files.pythonhosted.org/packages/0d/cf/14d2cd03ad8486c684832aec363b92276dad2f7db52918de2f85e8c73fe8/pyobjc_framework_coreml-13.1-cp315-cp315-macosx_10_15_universal2.whl", hash = "sha256:3da65a8f1f25511e206254c97d530ee7e2a759e9169300027c21645d31636fbd", size = 12106, upload-time = "2026-11-24T20:16:34.781Z" },
     { url = "https://files.pythonhosted.org/packages/99/9c/953c77353f9d67ca475d1c8bb1428ce4d7a18d74d31dfaecbfadfd139fca/pyobjc_framework_coreml-13.1-cp315-cp315t-macosx_10_15_universal2.whl", hash = "sha256:222bcecbcb56cbc65098d28a26309b2955fb8c42f2784fbd7c73cb3ea9e162ed", size = 12281, upload-time = "2026-11-24T20:16:35.576Z" },
+]
+
+[[package]]
+name = "pyobjc-framework-libdispatch"
+version = "13.1"
+source = { registry = "https://pypi.org/simple" }
+dependencies = [
+    { name = "pyobjc-core", marker = "sys_platform != 'emscripten' and sys_platform != 'win32'" },
+    { name = "pyobjc-framework-cocoa", marker = "sys_platform != 'emscripten' and sys_platform != 'win32'" },
+]
+sdist = { url = "https://files.pythonhosted.org/packages/aa/6c/53da55ff4f20be25218eb74c2cc8cb38d0f0043fda56eee6904db42663dc/pyobjc_framework_libdispatch-13.1.tar.gz", hash = "sha256:a6b83be8295de0f0391006ab113100a3a1564b115bc41230794dbadcfd06a475", size = 39985, upload-time = "2026-11-24T20:25:50.772Z" }
+wheels = [
+    { url = "https://files.pythonhosted.org/packages/e2/61/dd1d22a4be54faabd9cdf72b5a50f47fb7dd48d923e041c6673187bf89e5/pyobjc_framework_libdispatch-13.1-cp312-cp312-macosx_10_13_universal2.whl", hash = "sha256:a31961a4a9f0a9a5c592d8092177e2aefa84cfb1f4378d117896093ba1423ad6", size = 15988, upload-time = "2026-11-24T20:19:20.171Z" },
+    { url = "https://files.pythonhosted.org/packages/10/fb/2769be64aca802defdcd8447e813263c32f33e6d7fa05afdc26e54152b43/pyobjc_framework_libdispatch-13.1-cp313-cp313-macosx_10_13_universal2.whl", hash = "sha256:d456974179b54e43198d7aeb0b08b6095b74742d29a4e9f91516de701af90333", size = 16002, upload-time = "2026-11-24T20:19:20.961Z" },
+    { url = "https://files.pythonhosted.org/packages/bc/10/02a17422502e1c78bc437f23c7a4c452b49a8d8f4aeaceb8b4b2079ef6fd/pyobjc_framework_libdispatch-13.1-cp313-cp313t-macosx_10_13_universal2.whl", hash = "sha256:f1e697f0234c55143337a3f8c95684f2a04024ff1ded823df26876296395b360", size = 16283, upload-time = "2026-11-24T20:19:21.965Z" },
+    { url = "https://files.pythonhosted.org/packages/8d/7b/d383ef5509764f79e3bcd4692cb6e9bd92bb3af1ff9c4c6dc76e1bea3e6b/pyobjc_framework_libdispatch-13.1-cp314-cp314-macosx_10_15_universal2.whl", hash = "sha256:b5d09584dd4286d2080c5dcec7604532bfd95553016912621e9a03aeffce1160", size = 16026, upload-time = "2026-11-24T20:19:22.735Z" },
+    { url = "https://files.pythonhosted.org/packages/dc/51/ba3f9e6f23d8b1e32290e847f0423b5a26ac078a9c4b9c1b5a6595e96722/pyobjc_framework_libdispatch-13.1-cp314-cp314t-macosx_10_15_universal2.whl", hash = "sha256:5ff37c4a9d94a9763d8d79194b8d9d5733c31933992c0eef7eb770127ddfb35f", size = 16301, upload-time = "2026-11-24T20:19:23.528Z" },
+    { url = "https://files.pythonhosted.org/packages/10/15/69f07ce6935a2107523261ed1adced794e04af8681e7963ece60bf41ad21/pyobjc_framework_libdispatch-13.1-cp315-cp315-macosx_10_15_universal2.whl", hash = "sha256:bbbabf0e3ae32a80f91e63e9c3d320645492ffab3d68a9c3854b599c16035785", size = 16046, upload-time = "2026-11-24T20:19:24.241Z" },
+    { url = "https://files.pythonhosted.org/packages/ca/f9/7c2160a5fecf99b232e4dba25c15c61d00541d93d93677d5a8acea5b818a/pyobjc_framework_libdispatch-13.1-cp315-cp315t-macosx_10_15_universal2.whl", hash = "sha256:a804eabecf77d8162f793552db9c24ec738a8dd3247dbbf8d70e34d4007a331e", size = 16338, upload-time = "2026-11-24T20:19:24.998Z" },
 ]
 
 [[package]]

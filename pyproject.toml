@@ -59,6 +59,7 @@ live-windows = [
 ]
 live-macos = [
     "pyobjc-framework-ScreenCaptureKit>=11; sys_platform == 'darwin'",  # system audio capture
+    "pyobjc-framework-libdispatch>=11; sys_platform == 'darwin'",      # the queue its audio arrives on
 ]
 # --- models ---
 stt-mlx = ["mlx-whisper>=0.4; sys_platform == 'darwin'"]

@@ -19,6 +19,8 @@ based on [Keep a Changelog](https://keepachangelog.com/).
 
 ### Fixed
 
+- macOS: live translation from system audio crashed at start (0.2.0 included), because a library it needs was
+  not declared and so not installed or packaged.
 - The translation model no longer stays in memory after quitting during a run or stopping live mode.
 - Preferences and unfinished translations are written in one step, so a crash or power cut cannot damage them; a
   file that is damaged anyway is redone (translations) or set aside (preferences) instead of failing every time.
