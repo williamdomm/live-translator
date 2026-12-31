@@ -7,6 +7,7 @@ prefix stays in its KV cache between lines.
 
 from __future__ import annotations
 
+import atexit
 import logging
 import shutil
 import socket
@@ -33,6 +34,27 @@ INSTALL_HINT = (
 
 class _NotReadyError(Exception):
     pass
+
+
+_running: set[subprocess.Popen[bytes]] = set()  # servers of this process, stopped with it
+
+
+@atexit.register
+def stop_all_servers() -> None:
+    """Stop every server this process started. A run in a background thread is cut off when the app quits,
+    before its `with` block can end; without this the server would stay behind, holding the model's memory."""
+    for proc in list(_running):
+        _stop(proc)
+
+
+def _stop(proc: subprocess.Popen[bytes]) -> None:
+    if proc.poll() is None:
+        proc.terminate()
+        try:
+            proc.wait(timeout=10)
+        except subprocess.TimeoutExpired:
+            proc.kill()
+    _running.discard(proc)
 
 
 def find_llama_server(binary: str | None = None) -> str | None:
@@ -137,6 +159,7 @@ class LlamaServer:
             stderr=subprocess.STDOUT,
             creationflags=no_window_flags(),  # no console window under the windowed desktop app
         )
+        _running.add(self._proc)
         try:
             for attempt in Retrying(
                 stop=stop_after_delay(self._timeout),
@@ -167,12 +190,8 @@ class LlamaServer:
     def __exit__(
         self, exc_type: type[BaseException] | None, exc: BaseException | None, tb: TracebackType | None
     ) -> None:
-        if self._proc and self._proc.poll() is None:
-            self._proc.terminate()
-            try:
-                self._proc.wait(timeout=10)
-            except subprocess.TimeoutExpired:
-                self._proc.kill()
+        if self._proc:
+            _stop(self._proc)
         if self._log_file:
             self._log_file.close()
             self._log_file = None
