@@ -78,6 +78,7 @@ class Plan:
     est_lines: int = 0
     est_s: float = 0.0
     notes: list[str] = field(default_factory=list)
+    audio_track: int = 0  # the track with the dialogue, counted among the audio tracks
 
     def describe(self) -> str:
         ref = self.source_ref
@@ -125,6 +126,20 @@ def _subtitle_candidates(video: Path, info: media.MediaInfo) -> tuple[list[Candi
         elif s.codec in media.IMAGE_SUB_CODECS:
             image_subs = True
     return found, image_subs
+
+
+def _dialogue_track(info: media.MediaInfo, opts: BatchOptions) -> int:
+    """The audio track to listen to: in the chosen original language, else the first that is neither a
+    commentary nor already in the target language (films often carry a dub first), else the first."""
+    tracks = [(i, s, lang_from_tag(s.language)) for i, s in enumerate(info.of("audio"))]
+    speech = [t for t in tracks if not t[1].commentary] or tracks
+    for wanted in (
+        [i for i, _s, lang in speech if opts.source and lang is opts.source],
+        [i for i, _s, lang in speech if lang is not opts.target],
+    ):
+        if wanted:
+            return wanted[0]
+    return speech[0][0] if speech else 0
 
 
 def _estimate(plan: Plan, opts: BatchOptions, profile: Profile) -> None:
@@ -176,6 +191,9 @@ def plan_video(
     if lang is opts.target:
         notes.append(_("source is already in the target language"))
     plan = Plan(video, info, kind, ref, lang, existing, notes=notes)
+    plan.audio_track = _dialogue_track(info, opts)
+    if plan.audio_track:
+        notes.append(_("using audio track {n}").format(n=plan.audio_track + 1))
     _estimate(plan, opts, profile)
     return plan
 
@@ -242,7 +260,7 @@ class _Job:
         plan = self.plan
         wav = self.work / "audio16k.wav"
         self.log(_("  extracting audio…"))
-        media.extract_audio(plan.video, wav)
+        media.extract_audio(plan.video, wav, track=plan.audio_track)
         speech = find_speech(str(wav), SileroVad())
         detected = plan.source_lang.value if plan.source_lang else None
         if detected is None and speech.chunks:
@@ -468,7 +486,7 @@ class _Job:
             dub_wav,
             on_line=lambda i, n: self._report("voice-over", i, n),
         )
-        media.mix_voice_over(self.plan.video, dub_wav, voice)
+        media.mix_voice_over(self.plan.video, dub_wav, voice, self.plan.audio_track)
         if rate := self._units_per_s("voice-over"):
             speeds.record(self.engines.profile, "tts_s_per_line", 1 / rate)
         self.log(

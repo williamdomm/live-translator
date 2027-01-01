@@ -6,7 +6,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: livetrans 0.1\n"
 "Report-Msgid-Bugs-To: https://github.com/williamdomm/live-translator/issues\n"
-"POT-Creation-Date: 2026-12-31 14:40+0700\n"
+"POT-Creation-Date: 2027-01-01 21:53+0700\n"
 "PO-Revision-Date: 2026-12-09 14:20+0700\n"
 "Last-Translator: livetrans contributors\n"
 "Language: vi\n"
@@ -834,6 +834,10 @@ msgstr "mất {time}"
 
 msgid "translate films on this machine"
 msgstr "dịch phim ngay trên máy"
+
+#, python-brace-format
+msgid "using audio track {n}"
+msgstr "dùng track âm thanh số {n}"
 
 #, python-brace-format, python-format
 msgid "{i} of {n} · {name} · {pct:.0f}% in total"

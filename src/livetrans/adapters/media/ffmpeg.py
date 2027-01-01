@@ -108,13 +108,14 @@ def extract_subtitle(video: Path, stream_index: int, out_srt: Path) -> None:
     _run(["-i", str(video), "-map", f"0:{stream_index}", "-c:s", "srt", str(out_srt)])
 
 
-def extract_audio(video: Path, out_wav: Path, sample_rate: int = 16_000) -> None:
+def extract_audio(video: Path, out_wav: Path, sample_rate: int = 16_000, track: int = 0) -> None:
+    """`track`: which of the video's audio tracks, counted from 0."""
     _run(
         [
             "-i",
             str(video),
             "-map",
-            "0:a:0",
+            f"0:a:{track}",
             "-vn",
             "-ac",
             "1",
@@ -160,10 +161,10 @@ def time_stretch(samples: FloatArray, sample_rate: int, factor: float) -> FloatA
     return np.frombuffer(proc.stdout, dtype=np.float32).copy()
 
 
-def mix_voice_over(video: Path, dub_wav: Path, out_audio: Path) -> None:
+def mix_voice_over(video: Path, dub_wav: Path, out_audio: Path, track: int = 0) -> None:
     """Original audio ducked under the voice-over (sidechain compression), as in a broadcast voice-over."""
     graph = (
-        "[0:a:0]aresample=48000,aformat=channel_layouts=stereo[o];"
+        f"[0:a:{track}]aresample=48000,aformat=channel_layouts=stereo[o];"
         "[1:a]aresample=48000,aformat=channel_layouts=stereo,asplit=2[d1][d2];"
         "[o][d1]sidechaincompress=threshold=0.015:ratio=12:attack=15:release=350[duck];"
         "[duck][d2]amix=inputs=2:normalize=0:duration=first[mix]"

@@ -823,6 +823,10 @@ msgstr ""
 msgid "translate films on this machine"
 msgstr ""
 
+#, python-brace-format
+msgid "using audio track {n}"
+msgstr ""
+
 #, python-brace-format, python-format
 msgid "{i} of {n} · {name} · {pct:.0f}% in total"
 msgstr ""

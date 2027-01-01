@@ -442,3 +442,23 @@ def test_forced_subtitles_are_not_taken_for_the_whole_dialogue(tmp_path):
     opts = BatchOptions(frozenset({"text"}), Lang.VI)
     plan = plan_video(video, opts, PROFILES["mac-m1"], fake_probe(tracks))
     assert plan.source == "audio" and plan.existing_target is None
+
+
+@pytest.mark.parametrize(
+    ("languages", "source", "track"),
+    [
+        (["vie", "eng"], None, 1),  # a Vietnamese dub first, the original second
+        (["eng", "jpn"], None, 0),
+        (["eng", "jpn"], Lang.JA, 1),
+        (["vie"], None, 0),
+        ([None, None], Lang.JA, 0),
+        (["commentary", "eng"], None, 1),
+    ],
+)
+def test_the_audio_track_with_the_original_dialogue_is_used(tmp_path, languages, source, track):
+    video = tmp_path / "m.mkv"
+    video.write_text("x", encoding="utf-8")
+    audio = [(i, "audio", "aac", tag, None, False, tag == "commentary") for i, tag in enumerate(languages, 1)]
+    opts = BatchOptions(frozenset({"text"}), Lang.VI, source=source)
+    plan = plan_video(video, opts, PROFILES["mac-m1"], fake_probe([V[0], *audio]))
+    assert plan.audio_track == track
