@@ -148,8 +148,10 @@ def _estimate(plan: Plan, opts: BatchOptions, profile: Profile) -> None:
         with contextlib.suppress(MediaError):
             plan.est_lines = len(read_subtitles(Path(str(plan.source_ref))))
     rate = speeds.load(profile)  # measured on this machine once it has run a film
-    est = plan.info.duration * rate["stt_rtf"] if plan.source == "audio" else 0.0
-    if not (plan.existing_target and not opts.force):
+    est = 0.0
+    if not plan.existing_target or opts.force:
+        if plan.source == "audio":
+            est = plan.info.duration * rate["stt_rtf"]
         mt = plan.est_lines * rate["mt_s_per_line"]
         overlap = plan.source == "audio" and profile.overlap_stages and not opts.scene_detect
         # side by side, the slower stage sets the pace (plus the last scene, translated after the end)
@@ -401,16 +403,18 @@ class _Job:
         save_json(cues, src_json)
         return cues
 
+    def existing_subtitles(self) -> list[Cue] | None:
+        """The film's own subtitles in the target language: nothing to recognize or translate then."""
+        if not self.plan.existing_target or self.opts.force:
+            return None
+        kind, ref = self.plan.existing_target
+        reused = [Cue(c.start, c.end, c.text, c.text) for c in self.read_track(kind, ref, "target")]
+        self.log(
+            _("  using existing {lang} subtitles ({n} lines)").format(lang=self.target.value, n=len(reused))
+        )
+        return reused
+
     async def translate(self, cues: list[Cue], src_lang: Lang) -> list[Cue]:
-        if self.plan.existing_target and not self.opts.force:
-            kind, ref = self.plan.existing_target
-            reused = [Cue(c.start, c.end, c.text, c.text) for c in self.read_track(kind, ref, "target")]
-            self.log(
-                _("  using existing {lang} subtitles ({n} lines)").format(
-                    lang=self.target.value, n=len(reused)
-                )
-            )
-            return reused
         if src_lang is self.target:
             return [Cue(c.start, c.end, c.text, c.text, c.speaker) for c in cues]
 
@@ -528,9 +532,11 @@ async def run_video(
     job = _Job(plan, opts, engines, log, out, work, step)
     t0 = time.perf_counter()
 
-    together: list[Cue] | None = None
-    if job.can_overlap():
-        cues, together = await job.recognize_and_translate()
+    ready = job.existing_subtitles()
+    if ready is not None:
+        cues = ready
+    elif job.can_overlap():
+        cues, ready = await job.recognize_and_translate()
     else:
         cues = job.source_cues()
     release = getattr(engines, "release_transcriber", None)
@@ -538,9 +544,10 @@ async def run_video(
         release()
     if not cues:
         raise MediaError(f"{plan.video.name}: no dialogue found")
-    src_lang = plan.source_lang or detect_lang(" ".join(c.text for c in cues[:60]))
-    log(_("  {n} lines, source language: {lang}").format(n=len(cues), lang=src_lang.value))
-    translated = together if together is not None else await job.translate(cues, src_lang)
+    if not plan.existing_target or opts.force:
+        src_lang = plan.source_lang or detect_lang(" ".join(c.text for c in cues[:60]))
+        log(_("  {n} lines, source language: {lang}").format(n=len(cues), lang=src_lang.value))
+    translated = ready if ready is not None else await job.translate(cues, src_lang)
 
     outputs: dict[str, Path] = {}
     if "text" in opts.to:

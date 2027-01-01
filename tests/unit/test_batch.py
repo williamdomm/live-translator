@@ -491,3 +491,14 @@ def test_subtitles_are_found_whatever_the_case_of_their_name(tmp_path):
 )
 def test_language_tags_may_name_a_region(tag, lang):
     assert lang_from_tag(tag) is lang
+
+
+async def test_a_film_with_subtitles_in_the_target_language_is_not_recognized(tmp_path):
+    video = tmp_path / "m.mkv"
+    video.write_text("not a real film: recognizing its audio would fail", encoding="utf-8")
+    (tmp_path / "m.vi.srt").write_text(SRT, encoding="utf-8")
+    opts = BatchOptions(frozenset({"text"}), Lang.VI, mux=False)
+    plan = plan_video(video, opts, FakeEngines.profile, fake_probe(V))
+    assert plan.source == "audio" and plan.est_s == 0
+    out = await run_video(plan, opts, FakeEngines(), log=lambda m: None)
+    assert read_subtitles(out["srt"])[-1].text == "Mark, wait!"

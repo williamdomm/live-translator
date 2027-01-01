@@ -650,8 +650,12 @@ class BatchPage(Page):
     def _confirm_downloads(self, plans: list[Plan], opts: BatchOptions, profile: Profile) -> bool | None:
         """True when the run may download models (the user agreed), False when none are missing, None to
         cancel."""
+        to_translate = [p for p in plans if not p.existing_target or opts.force]  # the rest is reused
         needs = batch_needs(
-            profile, audio=any(p.source == "audio" for p in plans), speech="speech" in opts.to
+            profile,
+            audio=any(p.source == "audio" for p in to_translate),
+            speech="speech" in opts.to,
+            translate=bool(to_translate),
         )
         absent = missing(needs)
         if not absent:
