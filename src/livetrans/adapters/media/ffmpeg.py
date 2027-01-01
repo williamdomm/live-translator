@@ -10,6 +10,7 @@ import subprocess
 from dataclasses import dataclass, field
 from functools import lru_cache
 from pathlib import Path
+from typing import Any
 
 import numpy as np
 
@@ -60,6 +61,8 @@ class Stream:
     codec: str
     language: str | None = None
     title: str | None = None
+    forced: bool = False  # subtitles for foreign-language lines only, not the whole dialogue
+    commentary: bool = False  # people talking about the film, or describing it
 
 
 @dataclass
@@ -72,8 +75,13 @@ class MediaInfo:
         return [s for s in self.streams if s.kind == kind]
 
 
+def _says(stream: Any, word: str) -> bool:
+    return word in (stream.metadata.get("title") or "").lower()
+
+
 def probe(path: Path) -> MediaInfo:
     import av
+    from av.stream import Disposition
 
     try:
         with av.open(str(path)) as container:
@@ -84,6 +92,9 @@ def probe(path: Path) -> MediaInfo:
                     s.codec_context.name if s.codec_context else "",
                     s.metadata.get("language"),
                     s.metadata.get("title"),
+                    forced=bool(s.disposition & Disposition.forced) or _says(s, "forced"),
+                    commentary=bool(s.disposition & (Disposition.comment | Disposition.visual_impaired))
+                    or _says(s, "commentary"),
                 )
                 for s in container.streams
             ]

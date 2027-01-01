@@ -107,6 +107,8 @@ def _subtitle_candidates(video: Path, info: media.MediaInfo) -> tuple[list[Candi
     """Text subtitles next to / inside the video, and whether image-only subtitles exist."""
     found: list[Candidate] = []
     for path, tag in sidecar_subtitles(video):
+        if ".forced" in path.stem[len(video.stem) :].lower():
+            continue  # only the foreign-language lines of a film, a handful of cues
         lang = lang_from_tag(tag)
         if lang is None:
             try:
@@ -116,6 +118,8 @@ def _subtitle_candidates(video: Path, info: media.MediaInfo) -> tuple[list[Candi
         found.append(("sidecar", path, lang))
     image_subs = False
     for s in info.of("subtitle"):
+        if s.forced:
+            continue
         if s.codec in media.TEXT_SUB_CODECS:
             found.append(("stream", s.index, lang_from_tag(s.language)))
         elif s.codec in media.IMAGE_SUB_CODECS:
