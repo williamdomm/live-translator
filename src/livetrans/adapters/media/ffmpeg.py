@@ -54,6 +54,17 @@ def _run(args: list[str]) -> None:
         raise MediaError(f"ffmpeg failed ({proc.returncode}):\n{tail}")
 
 
+def _run_to(out: Path, container: str, args: list[str]) -> None:
+    """Write `out` through a `.part` file: a run that is cut off never leaves a broken file that looks
+    finished (and, for the voice-over, would be reused)."""
+    part = out.with_name(out.name + ".part")
+    try:
+        _run([*args, "-f", container, str(part)])
+        part.replace(out)
+    finally:
+        part.unlink(missing_ok=True)
+
+
 @dataclass
 class Stream:
     index: int
@@ -169,7 +180,9 @@ def mix_voice_over(video: Path, dub_wav: Path, out_audio: Path, track: int = 0) 
         "[o][d1]sidechaincompress=threshold=0.015:ratio=12:attack=15:release=350[duck];"
         "[duck][d2]amix=inputs=2:normalize=0:duration=first[mix]"
     )
-    _run(
+    _run_to(
+        out_audio,
+        "ipod",  # .m4a
         [
             "-i",
             str(video),
@@ -183,8 +196,7 @@ def mix_voice_over(video: Path, dub_wav: Path, out_audio: Path, track: int = 0) 
             "aac",
             "-b:a",
             "192k",
-            str(out_audio),
-        ]
+        ],
     )
 
 
@@ -235,4 +247,4 @@ def mux(
             f"-disposition:s:{n_sub}",
             "default",
         ]
-    _run([*args, str(out)])
+    _run_to(out, "matroska", args)

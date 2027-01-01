@@ -1,6 +1,7 @@
 """End-to-end batch run on a generated video with the bundled ffmpeg (fake translator, no models)."""
 
 import subprocess
+from pathlib import Path
 
 import pytest
 
@@ -92,3 +93,29 @@ async def test_end_to_end_with_real_ffmpeg(tmp_path, clip):
     info = media.probe(out["video"])
     subs = info.of("subtitle")
     assert len(subs) == 2 and subs[-1].language == "vie"
+
+
+@pytest.mark.integration
+def test_a_cut_off_mux_leaves_no_broken_video(tmp_path, clip, monkeypatch):
+    out = tmp_path / "film.vi.mkv"
+    info = media.probe(clip)
+
+    def cut_off(args):
+        Path(args[-1]).write_bytes(b"half a file")
+        raise KeyboardInterrupt
+
+    with monkeypatch.context() as m:
+        m.setattr(media, "_run", cut_off)
+        with pytest.raises(KeyboardInterrupt):
+            media.mux(clip, out, info)
+    assert not out.exists() and not list(tmp_path.glob("*.part"))
+    media.mux(clip, out, info)
+    assert media.probe(out).of("video")
+
+
+@pytest.mark.integration
+def test_the_voice_over_is_mixed_into_an_m4a(tmp_path, clip):
+    wav, mixed = tmp_path / "a.wav", tmp_path / "voice.m4a"
+    media.extract_audio(clip, wav)
+    media.mix_voice_over(clip, wav, mixed)
+    assert media.probe(mixed).of("audio")[0].codec == "aac"
