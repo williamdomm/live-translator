@@ -406,6 +406,12 @@ class _Job:
         save_json(cues, src_json)
         return cues
 
+    def discard(self, name: str) -> None:
+        """Delete uncompressed audio once it has been used: up to 1 GB for a film. A file still held open
+        (Windows) stays until the next run."""
+        with contextlib.suppress(OSError):
+            (self.work / name).unlink(missing_ok=True)
+
     def existing_subtitles(self) -> list[Cue] | None:
         """The film's own subtitles in the target language: nothing to recognize or translate then."""
         if not self.plan.existing_target or self.opts.force:
@@ -517,6 +523,7 @@ class _Job:
         )
         media.mix_voice_over(self.plan.video, dub_wav, voice, self.plan.audio_track)
         write_text(made_from, fingerprint)
+        self.discard(dub_wav.name)
         if rate := self._units_per_s("voice-over"):
             speeds.record(self.engines.profile, "tts_s_per_line", 1 / rate)
         self.log(
@@ -565,6 +572,7 @@ async def run_video(
         cues, ready = await job.recognize_and_translate()
     else:
         cues = job.source_cues()
+    job.discard("audio16k.wav")
     release = getattr(engines, "release_transcriber", None)
     if release:  # recognition is over: free its memory before anything else loads
         release()

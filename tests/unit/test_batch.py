@@ -544,3 +544,21 @@ async def test_the_voice_over_is_made_again_when_the_translation_changed(tmp_pat
     done.write_text(edited, encoding="utf-8")
     await run_video(plan, opts, engines, log=lambda m: None)
     assert len(spoken) == 2 and "khoan" in spoken[1][-1]
+
+
+async def test_uncompressed_audio_is_deleted_once_used(tmp_path, monkeypatch):
+    from livetrans.application.batch import dub
+
+    monkeypatch.setattr(dub, "build_dub", lambda c, s, d, x, out, **k: out.write_bytes(b"") or dub.DubStats())
+    monkeypatch.setattr(media, "mix_voice_over", lambda video, wav, out, track: out.write_bytes(b"audio"))
+    video, work = tmp_path / "m.mkv", tmp_path / "m.livetrans"
+    video.write_text("x", encoding="utf-8")
+    work.mkdir()
+    (work / "audio16k.wav").write_bytes(b"left by an earlier run")
+    (tmp_path / "m.en.srt").write_text(SRT, encoding="utf-8")
+    opts = BatchOptions(frozenset({"speech"}), Lang.VI, mux=False)
+    engines = FakeEngines()
+    engines.synth = lambda target: None
+    plan = plan_video(video, opts, FakeEngines.profile, fake_probe(V))
+    out = await run_video(plan, opts, engines, log=lambda m: None)
+    assert out["voiceover"].exists() and not list(work.glob("*.wav"))
