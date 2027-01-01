@@ -1624,7 +1624,7 @@ requires-dist = [
     { name = "charset-normalizer", marker = "extra == 'batch'", specifier = ">=3.5" },
     { name = "faster-whisper", marker = "extra == 'stt-cpu'", specifier = ">=1.2" },
     { name = "httpx", specifier = ">=0.28" },
-    { name = "huggingface-hub", specifier = ">=0.26" },
+    { name = "huggingface-hub", specifier = ">=2.6" },
     { name = "imagehash", marker = "extra == 'live'", specifier = ">=4.3" },
     { name = "imageio-ffmpeg", marker = "extra == 'batch'", specifier = ">=0.8" },
     { name = "jiwer", marker = "extra == 'bench'", specifier = ">=4.0" },

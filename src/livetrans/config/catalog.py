@@ -186,12 +186,26 @@ def cached_repos() -> set[str]:
         return set()
 
 
+def _is_complete(c: Candidate) -> bool:
+    """False for a repo whose download was interrupted: its folder is in the cache, some files are not."""
+    if c.backend == "vieneu":  # its library fetches only the files it uses, never the whole repo
+        return True
+    from huggingface_hub import snapshot_download
+    from huggingface_hub.errors import IncompleteSnapshotError, LocalEntryNotFoundError
+
+    try:
+        snapshot_download(c.repo, local_files_only=True)
+    except (IncompleteSnapshotError, LocalEntryNotFoundError):
+        return False
+    return True
+
+
 def is_on_disk(c: Candidate, cached: set[str] | None = None) -> bool:
     if c.file:
         return (get_settings().models_dir / c.file).exists()
-    return (
-        c.repo in (cached_repos() if cached is None else cached) or (repo_folder(c) / "config.json").exists()
-    )
+    if (repo_folder(c) / "config.json").exists():
+        return True
+    return c.repo in (cached_repos() if cached is None else cached) and _is_complete(c)
 
 
 def resolve(c: Candidate, allow_download: bool) -> str:
