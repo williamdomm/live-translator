@@ -220,10 +220,13 @@ def mux(
     if srt:
         args += ["-i", str(srt)]
         extra.append("s")
-    args += ["-map", "0"]
+    args += ["-map", "0", "-dn", "-ignore_unknown"]  # timecode and other data tracks: not allowed in MKV
     for i, _ in enumerate(extra, 1):
         args += ["-map", f"{i}:0"]
     args += ["-c", "copy"]
+    for i, s in enumerate(info.of("subtitle")):
+        if s.codec == "mov_text":  # MP4's own subtitle format does not exist in MKV
+            args += [f"-c:s:{i}", "srt"]
     n_audio, n_sub = len(info.of("audio")), len(info.of("subtitle"))
     if "a" in extra:
         args += [

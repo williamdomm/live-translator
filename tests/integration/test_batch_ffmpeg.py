@@ -119,3 +119,15 @@ def test_the_voice_over_is_mixed_into_an_m4a(tmp_path, clip):
     media.extract_audio(clip, wav)
     media.mix_voice_over(clip, wav, mixed)
     assert media.probe(mixed).of("audio")[0].codec == "aac"
+
+
+@pytest.mark.integration
+def test_an_mp4_with_subtitles_and_timecode_can_be_muxed(tmp_path, clip):
+    mp4, out, srt = tmp_path / "film.mp4", tmp_path / "film.vi.mkv", tmp_path / "new.srt"
+    srt.write_text("1\n00:00:00,500 --> 00:00:02,000\nxin chào\n", encoding="utf-8")
+    convert = ["-c", "copy", "-c:s", "mov_text", "-timecode", "00:00:00:00"]
+    subprocess.run([media.ffmpeg_exe(), "-v", "error", "-i", str(clip), *convert, str(mp4)], check=True)
+    info = media.probe(mp4)
+    assert info.of("subtitle")[0].codec == "mov_text" and info.of("data")
+    media.mux(mp4, out, info, srt=srt)
+    assert [s.language for s in media.probe(out).of("subtitle")] == ["eng", "vie"]
