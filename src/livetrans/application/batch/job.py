@@ -13,6 +13,8 @@ from __future__ import annotations
 
 import asyncio
 import contextlib
+import hashlib
+import json
 import tempfile
 import threading
 import time
@@ -40,6 +42,7 @@ from livetrans.application.batch.translate import (
     translate_cues,
     translate_sections,
 )
+from livetrans.config.files import write_text
 from livetrans.config.profiles import Profile
 from livetrans.domain.progress import RateMeter, format_duration
 from livetrans.domain.speech_timing import finish_timing
@@ -494,7 +497,11 @@ class _Job:
         from livetrans.application.batch.dub import build_dub
 
         voice = self.work / f"voiceover.{self.target.value}.m4a"
-        if voice.exists() and not self.opts.force:
+        spoken = json.dumps([(c.start, c.end, c.translation) for c in translated], ensure_ascii=False)
+        made_from = self.work / f"voiceover.{self.target.value}.sha256"
+        fingerprint = hashlib.sha256(f"{self.plan.audio_track} {spoken}".encode()).hexdigest()
+        unchanged = made_from.exists() and made_from.read_text(encoding="utf-8") == fingerprint
+        if voice.exists() and unchanged and not self.opts.force:
             self.log(_("  voice-over: reusing the existing one"))
             return voice
         synth = self.engines.synth(self.target)
@@ -509,6 +516,7 @@ class _Job:
             on_line=lambda i, n: self._report("voice-over", i, n),
         )
         media.mix_voice_over(self.plan.video, dub_wav, voice, self.plan.audio_track)
+        write_text(made_from, fingerprint)
         if rate := self._units_per_s("voice-over"):
             speeds.record(self.engines.profile, "tts_s_per_line", 1 / rate)
         self.log(

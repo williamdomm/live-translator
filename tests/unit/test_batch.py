@@ -516,3 +516,31 @@ async def test_subtitles_the_user_already_has_are_left_as_they_are(tmp_path, mon
     out = await run_video(plan, opts, FakeEngines(), log=lambda m: None)
     assert out["srt"] == own and own.read_bytes() == SRT.encode(encoding)
     assert "Mark, wait!" in muxed[0]
+
+
+async def test_the_voice_over_is_made_again_when_the_translation_changed(tmp_path, monkeypatch):
+    from livetrans.application.batch import dub
+
+    spoken = []
+
+    def build_dub(cues, *args, **kwargs):
+        spoken.append([c.translation for c in cues])
+        return dub.DubStats(lines=len(cues))
+
+    monkeypatch.setattr(dub, "build_dub", build_dub)
+    monkeypatch.setattr(media, "mix_voice_over", lambda video, wav, out, track: out.write_bytes(b"audio"))
+    video = tmp_path / "m.mkv"
+    video.write_text("x", encoding="utf-8")
+    (tmp_path / "m.en.srt").write_text(SRT, encoding="utf-8")
+    opts = BatchOptions(frozenset({"speech"}), Lang.VI, mux=False)
+    plan = plan_video(video, opts, FakeEngines.profile, fake_probe(V))
+    engines = FakeEngines()
+    engines.synth = lambda target: None
+    for _ in range(2):
+        await run_video(plan, opts, engines, log=lambda m: None)
+    assert len(spoken) == 1  # nothing changed: reused
+    done = tmp_path / "m.livetrans" / "translated.vi.json"
+    edited = done.read_text(encoding="utf-8").replace("[vi] Mark, wait!", "[vi] khoan!")
+    done.write_text(edited, encoding="utf-8")
+    await run_video(plan, opts, engines, log=lambda m: None)
+    assert len(spoken) == 2 and "khoan" in spoken[1][-1]
