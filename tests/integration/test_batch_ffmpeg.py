@@ -3,7 +3,9 @@
 import subprocess
 from pathlib import Path
 
+import numpy as np
 import pytest
+import soundfile as sf
 
 from livetrans.adapters.media import ffmpeg as media
 from livetrans.application.batch.job import BatchOptions, plan_video, run_video
@@ -131,3 +133,18 @@ def test_an_mp4_with_subtitles_and_timecode_can_be_muxed(tmp_path, clip):
     assert info.of("subtitle")[0].codec == "mov_text" and info.of("data")
     media.mux(mp4, out, info, srt=srt)
     assert [s.language for s in media.probe(out).of("subtitle")] == ["eng", "vie"]
+
+
+@pytest.mark.integration
+def test_audio_that_starts_late_keeps_its_place_in_the_film(tmp_path):
+    film, wav, mixed = tmp_path / "late.mkv", tmp_path / "a.wav", tmp_path / "voice.m4a"
+    inputs = ["-f", "lavfi", "-i", "testsrc=s=64x64:d=6", "-itsoffset", "3", "-f", "lavfi", "-i", "sine=d=3"]
+    subprocess.run([media.ffmpeg_exe(), "-v", "error", *inputs, "-c:a", "aac", str(film)], check=True)
+    media.extract_audio(film, wav)
+    silence = tmp_path / "silence.wav"
+    sf.write(silence, np.zeros(6 * 16_000), 16_000)
+    media.mix_voice_over(film, silence, mixed)
+    media.extract_audio(mixed, tmp_path / "b.wav")
+    for heard in (wav, tmp_path / "b.wav"):
+        samples, rate = sf.read(heard)
+        assert np.argmax(np.abs(samples) > 0.02) / rate == pytest.approx(3.0, abs=0.1)

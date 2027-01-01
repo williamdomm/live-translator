@@ -19,6 +19,8 @@ from livetrans.domain.ports import FloatArray
 from livetrans.errors import MediaError, ToolMissingError
 
 TEXT_SUB_CODECS = {"subrip", "srt", "ass", "ssa", "mov_text", "webvtt", "text"}
+# Silence where a track starts late or has a gap, so a position in the audio is a position in the film.
+_IN_SYNC = "aresample={rate}:async=1:first_pts=0"
 IMAGE_SUB_CODECS = {"hdmv_pgs_subtitle", "dvd_subtitle", "dvb_subtitle", "xsub"}
 
 
@@ -128,6 +130,8 @@ def extract_audio(video: Path, out_wav: Path, sample_rate: int = 16_000, track: 
             "-map",
             f"0:a:{track}",
             "-vn",
+            "-af",
+            _IN_SYNC.format(rate=sample_rate),
             "-ac",
             "1",
             "-ar",
@@ -175,7 +179,7 @@ def time_stretch(samples: FloatArray, sample_rate: int, factor: float) -> FloatA
 def mix_voice_over(video: Path, dub_wav: Path, out_audio: Path, track: int = 0) -> None:
     """Original audio ducked under the voice-over (sidechain compression), as in a broadcast voice-over."""
     graph = (
-        f"[0:a:{track}]aresample=48000,aformat=channel_layouts=stereo[o];"
+        f"[0:a:{track}]{_IN_SYNC.format(rate=48000)},aformat=channel_layouts=stereo[o];"
         "[1:a]aresample=48000,aformat=channel_layouts=stereo,asplit=2[d1][d2];"
         "[o][d1]sidechaincompress=threshold=0.015:ratio=12:attack=15:release=350[duck];"
         "[duck][d2]amix=inputs=2:normalize=0:duration=first[mix]"
