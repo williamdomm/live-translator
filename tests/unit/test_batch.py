@@ -502,3 +502,17 @@ async def test_a_film_with_subtitles_in_the_target_language_is_not_recognized(tm
     assert plan.source == "audio" and plan.est_s == 0
     out = await run_video(plan, opts, FakeEngines(), log=lambda m: None)
     assert read_subtitles(out["srt"])[-1].text == "Mark, wait!"
+
+
+@pytest.mark.parametrize("encoding", ["utf-8", "utf-16"])
+async def test_subtitles_the_user_already_has_are_left_as_they_are(tmp_path, monkeypatch, encoding):
+    video, own = tmp_path / "m.mkv", tmp_path / "m.vi.srt"
+    video.write_text("x", encoding="utf-8")
+    own.write_bytes(SRT.encode(encoding))
+    muxed = []
+    monkeypatch.setattr(media, "mux", lambda *a, srt, **k: muxed.append(srt.read_text(encoding="utf-8")))
+    opts = BatchOptions(frozenset({"text"}), Lang.VI)
+    plan = plan_video(video, opts, FakeEngines.profile, fake_probe(V))
+    out = await run_video(plan, opts, FakeEngines(), log=lambda m: None)
+    assert out["srt"] == own and own.read_bytes() == SRT.encode(encoding)
+    assert "Mark, wait!" in muxed[0]

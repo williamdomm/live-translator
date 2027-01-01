@@ -458,6 +458,8 @@ class _Job:
 
     def subtitles(self, translated: list[Cue]) -> Path:
         srt = self.out / f"{self.plan.video.stem}.{self.target.value}.srt"
+        if self._is_reused(srt):  # the viewer's own file: styling and line breaks stay as they are
+            return srt
         cues = translated
         if self.plan.source == "audio":  # existing subtitle files keep their own (human) timing
             shown = [
@@ -470,6 +472,22 @@ class _Job:
             ]
         write_srt(cues, srt, self.target, self.opts.bilingual)
         self.log(f"  → {srt.name}")
+        return srt
+
+    def _is_reused(self, srt: Path) -> bool:
+        existing = None if self.opts.force else self.plan.existing_target
+        if not existing or existing[0] != "sidecar" or not srt.exists():
+            return False
+        return Path(str(existing[1])).samefile(srt)
+
+    def for_video(self, srt: Path, cues: list[Cue]) -> Path:
+        """The subtitle file to put inside the video: a reused one in another encoding is converted first."""
+        try:
+            srt.read_text(encoding="utf-8")
+        except UnicodeDecodeError:
+            converted = self.work / f"existing.{self.target.value}.srt"
+            write_srt(cues, converted, self.target)
+            return converted
         return srt
 
     def voice_over(self, translated: list[Cue]) -> Path:
@@ -560,7 +578,7 @@ async def run_video(
             plan.video,
             mkv,
             plan.info,
-            srt=outputs.get("srt"),
+            srt=job.for_video(outputs["srt"], translated) if "srt" in outputs else None,
             audio=outputs.get("voiceover"),
             lang3=iso639_2(opts.target),
         )
