@@ -1,6 +1,10 @@
+import asyncio
+
+import pytest
+
 from livetrans.application.live.pipeline import Pipeline
 from livetrans.domain.context import ContextManager, SentenceMerger
-from livetrans.domain.types import Lang
+from livetrans.domain.types import Lang, Segment
 from livetrans.testing.fakes import ConsoleSink, FakeTranslator, ScriptedSubtitles
 
 
@@ -43,3 +47,30 @@ async def test_pipeline_flushes_held_fragment_after_timeout():
     pipe = Pipeline(FakeTranslator(), Lang.VI, text_sinks=[sink], merger=SentenceMerger(max_wait_s=0.05))
     await pipe.run_subtitles(ScriptedSubtitles(["Wait, I need to", "Go."], interval_s=0.2))
     assert [s.text for s in sink.shown] == ["Wait, I need to", "Go."]
+
+
+class _NeverEnding:
+    """Like live audio: one line, then the source stays open."""
+
+    async def stream(self):
+        yield Segment(0, "hello")
+        await asyncio.sleep(3600)
+
+
+async def test_a_translation_failure_ends_live_mode_with_the_error():
+    class Broken(FakeTranslator):
+        async def translate(self, seg, target, ctx):
+            raise RuntimeError("the model server is gone")
+            yield ""
+
+    with pytest.raises(RuntimeError, match="server is gone"):
+        await asyncio.wait_for(Pipeline(Broken(), Lang.VI, text_sinks=[]).run_subtitles(_NeverEnding()), 5)
+
+
+async def test_stopping_live_mode_takes_effect_at_once():
+    pipe = Pipeline(FakeTranslator(), Lang.VI, text_sinks=[])
+    task = asyncio.create_task(pipe.run_subtitles(_NeverEnding()))
+    await asyncio.sleep(0.05)
+    task.cancel()
+    done, _ = await asyncio.wait({task}, timeout=5)
+    assert done and task.cancelled()

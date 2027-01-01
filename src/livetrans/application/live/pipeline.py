@@ -13,6 +13,7 @@ Every final line goes: SentenceMerger -> ContextManager.begin -> Translator -> s
 from __future__ import annotations
 
 import asyncio
+import contextlib
 from collections.abc import AsyncIterator
 from dataclasses import dataclass, field, replace
 from typing import Any
@@ -93,7 +94,9 @@ class Pipeline:
                     await self._handle(m)
         finally:
             self._cancel_draft()
-            await pump_task
+            pump_task.cancel()  # still reading when we stop early: the user stopped, or translation failed
+            with contextlib.suppress(asyncio.CancelledError):
+                await pump_task
             if self.memory:
                 await self.memory.drain()
 
