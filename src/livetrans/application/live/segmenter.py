@@ -119,6 +119,12 @@ class VadSegmenter:
                 partial = await self._maybe_partial(frames)
                 if partial is not None:
                     yield partial
+        # the source ended while someone was speaking: their last line has no silence after it
+        voiced = [i for i, (_, speech) in enumerate(frames) if speech]
+        if voiced:
+            last = np.concatenate([f for f, _ in frames[voiced[0] : voiced[-1] + 1]])
+            if len(last) >= self.min_speech and (seg := await self._recognize(last, final=True)):
+                yield seg
 
     async def _maybe_partial(self, frames: list[tuple[FloatArray, bool]]) -> Segment | None:
         if self.partial_every_s is None:

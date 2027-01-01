@@ -138,3 +138,11 @@ async def test_voice_over_skips_empty(text):
     sink = VoiceOverSink(Synth(), lambda a, sr: pytest.fail("should not play"))
     await sink.speak(Segment(0, "x", translation=text))
     await sink.drain()
+
+
+async def test_the_last_line_is_kept_when_the_source_ends_mid_speech():
+    seg = VadSegmenter(EnergyVad(), EchoStt(), min_silence_s=0.4, min_speech_s=0.3)
+    audio = chunks(tone(1.0, True), tone(0.6, False), tone(1.0, True))
+    assert [s.text async for s in seg.transcribe(audio)] == ["utterance 1", "utterance 2"]
+    blip = chunks(tone(0.1, True))
+    assert [s async for s in seg.transcribe(blip)] == []
