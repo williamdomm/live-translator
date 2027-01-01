@@ -5,6 +5,30 @@ based on [Keep a Changelog](https://keepachangelog.com/).
 
 ## [Unreleased]
 
+### Added
+
+- Films with several audio tracks: the original dialogue is used instead of a dub in the target language or a
+  commentary; `--source` picks the track in that language.
+- Language tags with a region (`ja-JP`, `en-US`) and subtitle files named in another case are recognized.
+
+### Changed
+
+- A film that already has subtitles in the target language is no longer sent through speech recognition, and
+  the models for it are not asked for.
+- Uncompressed audio (up to 1 GB for a film) is deleted from the work folder once it has been used.
+
+### Fixed
+
+- MP4 films with subtitles or a timecode track failed at the last step, writing the output video.
+- Subtitles were early by the delay of an audio track that starts late.
+- Forced subtitles (foreign-language lines only) were taken for the film's whole dialogue.
+- A reused subtitle file was rewritten, losing its styling and line breaks.
+- The voice-over of an earlier translation was reused after the translation had changed.
+- An interrupted run could leave a broken video or voice-over that looked finished.
+- An interrupted model download was shown as complete.
+- Live mode hung without a message when translation failed, and lost the last line when its source ended.
+- Time estimates just under an hour read "60 min".
+
 ## [0.2.1] — 2026-12-31
 
 Fixes live translation of system audio on macOS, which crashed in 0.2.0. Updating is recommended.

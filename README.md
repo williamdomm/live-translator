@@ -21,7 +21,8 @@ Vietnamese voice-over. Every model runs on your own machine: no cloud services, 
   - **Batch**: translates video files or whole folders into `.srt` subtitles and a voice-over track, and
     writes a copy of the video with the new tracks added.
 - **Best available source**: batch mode prefers existing text subtitles (a sidecar `.srt` or an embedded
-  track) and falls back to speech recognition only when none exist.
+  track) and falls back to speech recognition only when none exist. In films with several audio tracks it
+  listens to the original dialogue rather than a dub or a commentary.
 - **Speech-first recognition with precise timing**: speech is detected before recognition, so short
   shouts and quiet lines are kept and no text is invented over music. Subtitles appear with the speech, stay
   long enough to read, and leave shortly after it ends. See
