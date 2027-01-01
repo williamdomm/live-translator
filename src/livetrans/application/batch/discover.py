@@ -78,8 +78,9 @@ def sidecar_subtitles(video: Path) -> list[tuple[Path, str | None]]:
     for f in video.parent.iterdir():
         if not f.is_file() or f.suffix.lower() not in SUB_EXT:
             continue
-        if f.stem == video.stem:
+        name, film = f.stem.casefold(), video.stem.casefold()  # Film.EN.srt belongs to film.mkv
+        if name == film:
             out.append((f, None))
-        elif f.stem.startswith(video.stem + "."):
+        elif name.startswith(film + "."):
             out.append((f, f.stem[len(video.stem) + 1 :].split(".")[-1]))
     return sorted(out)

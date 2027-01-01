@@ -462,3 +462,9 @@ def test_the_audio_track_with_the_original_dialogue_is_used(tmp_path, languages,
     opts = BatchOptions(frozenset({"text"}), Lang.VI, source=source)
     plan = plan_video(video, opts, PROFILES["mac-m1"], fake_probe([V[0], *audio]))
     assert plan.audio_track == track
+
+
+def test_subtitles_are_found_whatever_the_case_of_their_name(tmp_path):
+    (tmp_path / "Film.mkv").write_text("x", encoding="utf-8")
+    (tmp_path / "film.EN.SRT").write_text(SRT, encoding="utf-8")
+    assert [(p.name, tag) for p, tag in sidecar_subtitles(tmp_path / "Film.mkv")] == [("film.EN.SRT", "EN")]
