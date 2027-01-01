@@ -1,7 +1,14 @@
 import pytest
 
 from livetrans.adapters.media import ffmpeg as media
-from livetrans.adapters.media.subtitles import Cue, parse_subtitles, read_subtitles, wrap, write_srt
+from livetrans.adapters.media.subtitles import (
+    Cue,
+    lang_from_tag,
+    parse_subtitles,
+    read_subtitles,
+    wrap,
+    write_srt,
+)
 from livetrans.application.batch.discover import find_videos, parse_selection, sidecar_subtitles
 from livetrans.application.batch.job import BatchOptions, clashing_names, plan_video, run_video
 from livetrans.application.batch.translate import merge_cues, section_size, split_sections, translate_cues
@@ -468,3 +475,19 @@ def test_subtitles_are_found_whatever_the_case_of_their_name(tmp_path):
     (tmp_path / "Film.mkv").write_text("x", encoding="utf-8")
     (tmp_path / "film.EN.SRT").write_text(SRT, encoding="utf-8")
     assert [(p.name, tag) for p, tag in sidecar_subtitles(tmp_path / "Film.mkv")] == [("film.EN.SRT", "EN")]
+
+
+@pytest.mark.parametrize(
+    ("tag", "lang"),
+    [
+        ("vi-VN", Lang.VI),
+        ("en_US", Lang.EN),
+        ("ja-JP", Lang.JA),
+        ("zh-Hant", Lang.ZH),
+        ("cn", Lang.ZH),
+        ("fr-FR", None),
+        (None, None),
+    ],
+)
+def test_language_tags_may_name_a_region(tag, lang):
+    assert lang_from_tag(tag) is lang

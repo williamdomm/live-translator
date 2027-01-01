@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import re
 from dataclasses import asdict, dataclass
 from pathlib import Path
 
@@ -94,17 +95,17 @@ def load_json(path: Path) -> list[Cue]:
 
 # ---- language helpers ---------------------------------------------------------------------
 _CODES = {
-    Lang.VI: ("vie", "vi"),
+    Lang.VI: ("vie", "vi", "vn"),
     Lang.EN: ("eng", "en"),
     Lang.JA: ("jpn", "ja", "jp"),
-    Lang.ZH: ("chi", "zho", "zh", "chs", "cht", "cmn", "zh-cn", "zh-tw", "zh-hans", "zh-hant"),
+    Lang.ZH: ("chi", "zho", "zh", "chs", "cht", "cmn", "cn"),
 }
 
 
 def lang_from_tag(tag: str | None) -> Lang | None:
     if not tag:
         return None
-    tag = tag.lower()
+    tag = re.split(r"[-_]", tag.lower())[0]  # a region or script may follow: ja-JP, en_US, zh-Hant
     return next((lang for lang, codes in _CODES.items() if tag in codes), None)
 
 
