@@ -234,3 +234,8 @@ def test_batch_uses_the_recognizer_mapped_to_the_film_language(monkeypatch, tmp_
         assert engines.transcriber("zh") is detector  # same model: no reload
         assert engines.transcriber("ja").name == mac.batch_stt  # Japanese: switch, releasing Qwen
     assert loaded == ["qwen3-asr-0.6b", mac.batch_stt] and released[0] == "qwen3-asr-0.6b"
+
+
+def test_just_under_an_hour_is_shown_as_an_hour():
+    assert format_duration(3599) == "1 h 00 min"
+    assert format_duration(3540) == "59 min"

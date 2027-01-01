@@ -48,7 +48,7 @@ def format_duration(seconds: float) -> str:
     s = round(seconds)
     if s < 60:
         return f"{s} s"
-    if s < 3600:
-        return f"{round(s / 60)} min"
     h, m = divmod(round(s / 60), 60)
+    if h == 0:
+        return f"{m} min"
     return f"{h} h {m:02d} min"
